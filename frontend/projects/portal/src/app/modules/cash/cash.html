@@ -45,7 +45,10 @@
   <section class="mt-8">
     <h3 class="mb-3 font-serif text-xl">Movimientos</h3>
     @if (!session.movements.length) {
-      <ui-empty message="Todavía no hubo movimientos en esta caja." />
+      <ui-empty
+        message="Todavía no hay movimientos en esta caja."
+        detail="Cuando registres un cobro, un ingreso o un egreso, lo vas a ver acá."
+      />
     } @else {
       <ui-table>
         <table class="cards">

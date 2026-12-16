@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="mint" x2="1" y2="1">
+      <stop stop-color="#32c6ae"/>
+      <stop offset="1" stop-color="#008477"/>
+    </linearGradient>
+    <linearGradient id="ocean" x2="1" y2="1">
+      <stop stop-color="#00776f"/>
+      <stop offset="1" stop-color="#103e51"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#mint)" d="M2 30Q2 21 12 21H21V12Q21 2 31 2H33Q43 2 43 12V21H52Q61 21 62 30H46L41 25Q39 23 37 26L33 34L27 18Q25 14 23 18L17 30Z"/>
+  <path fill="url(#ocean)" d="M2 34H18Q20 34 21 32L25 24L31 41Q33 45 35 41L40 30L43 33Q44 34 46 34H62Q62 43 52 43H43V52Q43 62 33 62H31Q21 62 21 52V43H12Q2 43 2 34Z"/>
+</svg>

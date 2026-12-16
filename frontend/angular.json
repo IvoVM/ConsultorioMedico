@@ -47,6 +47,10 @@
               {
                 "glob": "**/*",
                 "input": "projects/portal/public"
+              },
+              {
+                "glob": "**/*",
+                "input": "projects/ui/public"
               }
             ],
             "styles": ["projects/portal/src/styles.css"]
@@ -130,6 +134,10 @@
               {
                 "glob": "**/*",
                 "input": "projects/admin/public"
+              },
+              {
+                "glob": "**/*",
+                "input": "projects/ui/public"
               }
             ],
             "styles": ["projects/admin/src/styles.css"]

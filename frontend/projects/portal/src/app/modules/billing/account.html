@@ -37,7 +37,7 @@
   <section class="mb-10">
     <h3 class="mb-3 font-serif text-xl">Comprobantes</h3>
     @if (!acc.invoices.length) {
-      <ui-empty message="Este paciente todavía no tiene comprobantes." />
+      <p class="text-muted">Este paciente todavía no tiene comprobantes.</p>
     } @else {
       <ui-table>
         <table class="cards">
@@ -62,7 +62,10 @@
   <section>
     <h3 class="mb-3 font-serif text-xl">Movimientos</h3>
     @if (!acc.movements.length) {
-      <ui-empty message="Todavía no hay movimientos." />
+      <ui-empty
+        message="Todavía no hay movimientos."
+        detail="Acá vas a ver los cargos, pagos y devoluciones de esta cuenta."
+      />
     } @else {
       <ui-table>
         <table class="cards">

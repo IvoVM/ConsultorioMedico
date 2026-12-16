@@ -476,7 +476,7 @@ body:has(.modal-backdrop) {
 
 .brand-badge img {
   width: 100%;
-  border-radius: 0.75rem;
+  aspect-ratio: 1;
 }
 
 .sidebar-section {
