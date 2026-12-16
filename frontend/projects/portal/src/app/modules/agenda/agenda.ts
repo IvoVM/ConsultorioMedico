@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import {
   AgendaDayDto,
@@ -15,7 +15,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { RouteParam } from '../../app.routes.enum';
-import { SelectOption, ToastService, UiAvatar, UiButton, UiIcon, UiModal, UiMonth, UiSelect, formatFecha, localDate } from 'ui';
+import { MediaWatcherService, UiEmpty, SelectOption, ToastService, UiAvatar, UiButton, UiIcon, UiModal, UiMonth, UiSelect, formatFecha, localDate } from 'ui';
 import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
 import {
   PX_PER_MINUTE,
@@ -81,8 +81,12 @@ type Draft = { professional: AgendaProfessionalDto; start: number };
 
 const VIEW_KEY = 'agenda.view';
 
+function searchText(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 @Component({
-  imports: [FormsModule, UiAvatar, UiButton, UiIcon, UiModal, UiMonth, UiSelect, AgendaCreate, AgendaDetail, AgendaRequest],
+  imports: [FormsModule, UiEmpty, UiAvatar, UiButton, UiIcon, UiModal, UiMonth, UiSelect, AgendaCreate, AgendaDetail, AgendaRequest],
   templateUrl: './agenda.html',
 })
 export class AgendaPage {
@@ -98,15 +102,7 @@ export class AgendaPage {
   readonly doctor = clinicaSession.role() === TenantRole.Doctor;
   readonly labels = appointmentStatusLabels;
   readonly tones = statusTone;
-  readonly shown = shownStatus;
-  // One entry per color, naming every status that shares it (e.g. "Reservado / Reprogramado").
-  // A removed booking leaves the agenda, so its state has no place in the legend.
-  readonly legend = (Object.keys(statusTone) as AppointmentStatus[]).filter((status) => status !== AppointmentStatus.Cancelled).reduce<{ tone: string; label: string }[]>((items, status) => {
-    const same = items.find((item) => item.tone === statusTone[status]);
-    if (same) same.label += ` / ${appointmentStatusLabels[status]}`;
-    else items.push({ tone: statusTone[status], label: appointmentStatusLabels[status] });
-    return items;
-  }, []);
+  readonly shown = (item: AppointmentDto) => shownStatus(item, this.now().getTime());
   readonly ppm = PX_PER_MINUTE;
   readonly rowHeight = ROW_MINUTES * PX_PER_MINUTE;
   readonly day = signal(localDate(new Date()));
@@ -125,13 +121,29 @@ export class AgendaPage {
   readonly open = signal<AppointmentDto | null>(null);
   readonly openRequest = signal<BookingRequestDto | null>(null);
   readonly helpOpen = signal(false);
-  readonly view = signal(this.savedView());
+  readonly view = signal(this.doctor ? AgendaView.Professional : this.savedView());
+  readonly listing = signal(this.doctor || inject(MediaWatcherService).mobile());
+  readonly expanded = signal(false);
+  readonly filtersOpen = signal(false);
+  readonly requestsOpen = signal(false);
+  readonly query = signal('');
+  readonly status = signal('');
+  readonly statusOptions: SelectOption[] = [
+    { value: '', label: 'Todos los estados' },
+    ...Object.entries(appointmentStatusLabels)
+      .filter(([key]) => key !== AppointmentStatus.Cancelled)
+      .map(([value, label]) => ({ value, label })),
+  ];
+  private readonly now = signal(new Date());
+  private readonly injector = inject(Injector);
+  private loadId = 0;
+  private gridPosition?: { top: number; left: number };
   // An appointment asked for in the link, opened once its day has loaded.
   private pendingOpen: string | null = null;
 
   readonly title = computed(() => dayTitle(this.day()));
   readonly dayTitle = dayTitle;
-  readonly isToday = computed(() => this.day() === localDate(new Date()));
+  readonly isToday = computed(() => this.day() === localDate(this.now()));
   readonly canEdit = computed(() => this.data()?.canEdit ?? false);
   readonly byProfessional = computed(() => this.view() === AgendaView.Professional);
   readonly allProfessionals = computed(() => this.data()?.professionals ?? []);
@@ -151,8 +163,39 @@ export class AgendaPage {
   // The filters pick professionals; in the room and equipment views they pick whose appointments show.
   readonly appointments = computed(() => {
     const ids = new Set(this.professionals().map((item) => item.id));
-    return (this.data()?.appointments ?? []).filter((item) => ids.has(item.professionalId));
+    return (this.data()?.appointments ?? [])
+      .filter((item) => ids.has(item.professionalId))
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   });
+  // Search and status belong to the list. Hiding busy slots in the grid would make them look free.
+  readonly results = computed(() => {
+    const words = searchText(this.query()).split(/\s+/).filter(Boolean);
+    const status = this.status();
+    return this.appointments().filter((item) => {
+      if (status && this.shown(item) !== status) return false;
+      if (!words.length) return true;
+      const text = searchText([item.patient, item.professional, item.appointmentType].join(' '));
+      return words.every((word) => text.includes(word));
+    });
+  });
+  readonly gridAppointments = computed(() => this.appointments().filter((item) => !!this.columnOf(item)));
+  readonly filterLabel = computed(() =>
+    this.seen().get(this.professionalFilter())?.name || this.specialtyFilter() || 'Filtros',
+  );
+
+  switchMode(listing: boolean) {
+    if (this.listing() === listing) return;
+    const grid = this.scroller()?.nativeElement;
+    if (grid) this.gridPosition = { top: grid.scrollTop, left: grid.scrollLeft };
+    this.listing.set(listing);
+    if (!listing) {
+      afterNextRender(() => {
+        if (this.gridPosition) this.scroller()?.nativeElement.scrollTo(this.gridPosition);
+        else this.focusTime();
+      }, { injector: this.injector });
+    }
+  }
+
   readonly columns = computed((): Column[] => {
     const view = this.view();
     if (view === AgendaView.Professional)
@@ -164,7 +207,6 @@ export class AgendaPage {
     return list;
   });
   readonly emptyMessage = computed(() => {
-    if (this.loading()) return 'Cargando agenda…';
     if (this.view() === AgendaView.Room) return 'No hay consultorios cargados. Se cargan en la administración, en Consultorios y equipos.';
     if (this.view() === AgendaView.Equipment) return 'No hay equipos cargados. Se cargan en la administración, en Consultorios y equipos.';
     return this.filtering() && this.allProfessionals().length ? 'Ningún profesional coincide con los filtros este día' : 'Sin profesionales para mostrar';
@@ -192,12 +234,8 @@ export class AgendaPage {
     const count = new Date(this.pickYear(), this.pickMonth(), 0).getDate();
     return Array.from({ length: count }, (_, index) => `${this.pickYear()}-${String(this.pickMonth()).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`);
   });
-  readonly nowLine = computed(() => {
-    if (!this.isToday()) return null;
-    const now = new Date();
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    return minutes >= this.range().start && minutes <= this.range().end ? (minutes - this.range().start) * PX_PER_MINUTE : null;
-  });
+  readonly nowMinute = computed(() => this.now().getHours() * 60 + this.now().getMinutes());
+  readonly nowLine = computed(() => this.isToday() ? this.top(this.nowMinute()) : null);
 
   constructor() {
     // The front desk opens an appointment here with ?fecha=…&turno=…: show its day and its detail.
@@ -216,15 +254,19 @@ export class AgendaPage {
   }
 
   async refresh() {
+    this.now.set(new Date());
     if (document.hidden || this.busy()) return;
+    const id = ++this.loadId;
     const day = this.day();
     try {
       const data = await firstValueFrom(this.agendaApi.day(day));
       const requests = data.canEdit ? await firstValueFrom(this.appointmentsApi.pendingRequests()) : [];
-      if (day !== this.day() || this.busy()) return;
+      if (id !== this.loadId || this.busy()) return;
+      this.error.set('');
+      if (!this.data()) this.resetGrid();
       this.data.set(data);
       this.remember(data.professionals);
-      if (data.canEdit) this.requests.set(requests);
+      this.requests.set(requests);
     } catch {
       // A failed background refresh keeps what is on screen; the next tick or any action tries again.
     }
@@ -237,6 +279,7 @@ export class AgendaPage {
 
   pickView(view: AgendaView) {
     this.view.set(view);
+    this.resetGrid();
     try {
       localStorage.setItem(VIEW_KEY, view);
     } catch {
@@ -271,7 +314,7 @@ export class AgendaPage {
       cards: shown.map((appointment) => {
         const from = minutesOf(appointment.start);
         const duration = durationOf(appointment);
-        return { appointment, from, duration, top: (from - start) * PX_PER_MINUTE, height: Math.max(duration * PX_PER_MINUTE, 26) };
+        return { appointment, from, duration, top: (from - start) * PX_PER_MINUTE, height: Math.max(duration * PX_PER_MINUTE, 24) };
       }),
     };
   }
@@ -322,7 +365,12 @@ export class AgendaPage {
   }
 
   async today() {
-    this.day.set(localDate(new Date()));
+    this.now.set(new Date());
+    if (this.isToday()) {
+      this.jump(this.nowMinute());
+      return;
+    }
+    this.day.set(localDate(this.now()));
     await this.load();
   }
 
@@ -363,10 +411,7 @@ export class AgendaPage {
   // A request is placed on a professional, so it only drags in the view by professional.
   startRequest(event: PointerEvent, request: BookingRequestDto) {
     if (event.button !== 0 || !this.canEdit()) return;
-    if (!this.byProfessional()) {
-      this.openRequest.set(request);
-      return;
-    }
+    if (this.listing() || !this.byProfessional()) return;
     event.preventDefault();
     const first = this.professionals().find((item) => item.specialty === request.specialty);
     const type = first?.types.find((item) => item.name === request.appointmentType);
@@ -479,9 +524,11 @@ export class AgendaPage {
     this.drag.set(null);
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape() {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event) {
+    if (event.defaultPrevented) return;
     if (this.drag()) this.drag.set(null);
+    else if (!this.busy() && !this.helpOpen()) this.expanded.set(false);
   }
 
   cancelDrop() {
@@ -536,7 +583,7 @@ export class AgendaPage {
         this.toasts.success('Turno dado', `${drop.request.name} quedó a las ${clock(drop.start)} con ${drop.professional.name}.`);
       }
       this.drop.set(null);
-      await this.load();
+      await this.load(false);
     } catch (error) {
       this.toasts.error('No se pudo hacer el cambio', error instanceof Error ? error.message : 'Volvió a como estaba.');
       this.drop.set(null);
@@ -550,44 +597,56 @@ export class AgendaPage {
     this.open.set(null);
     this.openRequest.set(null);
     this.draft.set(null);
-    await this.load();
+    await this.load(false);
   }
 
   pickSpecialty(specialty: string) {
     this.specialtyFilter.set(specialty);
+    this.resetGrid();
     const chosen = this.seen().get(this.professionalFilter());
     if (specialty && chosen && chosen.specialty !== specialty) this.professionalFilter.set('');
   }
 
   pickProfessional(id: string) {
     this.professionalFilter.set(id);
+    this.resetGrid();
     const chosen = this.seen().get(id);
     if (chosen?.specialty) this.specialtyFilter.set(chosen.specialty);
   }
 
   clearFilters() {
+    this.query.set('');
+    this.status.set('');
+    if (this.filtering()) this.resetGrid();
     this.specialtyFilter.set('');
     this.professionalFilter.set('');
   }
 
-  async load() {
+  async load(reposition = true) {
+    const id = ++this.loadId;
     this.loading.set(true);
     this.error.set('');
+    if (reposition) this.data.set(null);
     try {
-      this.data.set(await firstValueFrom(this.agendaApi.day(this.day())));
-      this.remember(this.data()?.professionals ?? []);
+      const data = await firstValueFrom(this.agendaApi.day(this.day()));
+      if (id !== this.loadId) return;
+      this.data.set(data);
+      this.remember(data.professionals);
       if (this.pendingOpen) {
-        const linked = this.data()?.appointments.find((item) => item.id === this.pendingOpen);
+        const linked = data.appointments.find((item) => item.id === this.pendingOpen);
         this.pendingOpen = null;
         if (linked) this.open.set(linked);
       }
-      if (this.data()?.canEdit) this.requests.set(await firstValueFrom(this.appointmentsApi.pendingRequests()));
+      if (reposition) this.resetGrid();
+      if (data.canEdit) {
+        const requests = await firstValueFrom(this.appointmentsApi.pendingRequests());
+        if (id === this.loadId) this.requests.set(requests);
+      }
     } catch (error) {
-      this.data.set(null);
+      if (id !== this.loadId) return;
       this.error.set(errorMessage(error));
     } finally {
-      this.loading.set(false);
-      setTimeout(() => this.focusTime());
+      if (id === this.loadId) this.loading.set(false);
     }
   }
 
@@ -600,17 +659,46 @@ export class AgendaPage {
     });
   }
 
+  jump(minute: number, appointment?: AppointmentDto) {
+    const grid = this.scroller()?.nativeElement;
+    if (!grid) return;
+    grid.scrollTop = Math.max(0, this.top(minute - 15));
+    if (!appointment) return;
+
+    // The target can be behind the pinned clock or beyond the right edge.
+    const column = grid.querySelector<HTMLElement>(`.ag-col[data-id="${this.columnOf(appointment)}"]`);
+    if (!column) return;
+    const axis = grid.querySelector('.ag-times')!.getBoundingClientRect();
+    const rect = column.getBoundingClientRect();
+    if (rect.left < axis.right || rect.right > axis.left + grid.clientWidth) {
+      grid.scrollLeft += rect.left - axis.right;
+    }
+  }
+
+  jumpTo(appointment: AppointmentDto) {
+    this.jump(minutesOf(appointment.start), appointment);
+  }
+
+  private resetGrid() {
+    this.gridPosition = undefined;
+    if (!this.listing()) afterNextRender(() => this.focusTime(), { injector: this.injector });
+  }
+
   private focusTime() {
-    const element = this.scroller()?.nativeElement;
-    if (!element) return;
-    const data = this.data() ?? { appointments: [], professionals: [] };
-    const now = new Date();
-    const firsts = [
-      ...data.appointments.map((item) => minutesOf(item.start)),
-      ...data.professionals.flatMap((item) => spans(item.ranges).map((range) => range.from)),
-    ];
-    const target = this.isToday() ? now.getHours() * 60 + now.getMinutes() - 60 : firsts.length ? Math.min(...firsts) - 30 : 7 * 60 + 30;
-    element.scrollTo({ top: Math.max(0, this.top(target)), behavior: 'smooth' });
+    const appointments = this.gridAppointments();
+    const now = this.nowMinute();
+    const next = this.isToday()
+      ? appointments.find((item) => Date.parse(item.end) > this.now().getTime())
+      : undefined;
+    if (next) {
+      const start = minutesOf(next.start);
+      this.jump(start > now + 60 ? start : now, next);
+    } else if (appointments.length) {
+      this.jumpTo(appointments[0]);
+    } else {
+      const starts = this.professionals().flatMap((item) => spans(item.ranges).map((range) => range.from));
+      this.jump(starts.length ? Math.min(...starts) : 8 * 60);
+    }
   }
 
   private flash(id: string) {

@@ -1,76 +1,154 @@
-<section class="ag-window rise" [class.is-dragging]="drag()?.moved">
+<section class="ag-window rise" [class.is-dragging]="drag()?.moved" [class.is-expanded]="expanded()" aria-label="Agenda">
   <header class="ag-bar">
-    <h2 class="ag-title"><ui-icon name="calendar_month" [size]="24" />Agenda · {{ title() }}</h2>
     <div class="ag-nav">
-      <button type="button" class="ag-arrow" aria-label="Día anterior" (click)="go(-1)"><ui-icon name="chevron_left" /></button>
-      <div class="ag-pick">
-        <button type="button" class="ag-date" [attr.aria-expanded]="picking()" (click)="togglePicker()">
-          Elegir fecha
+      <button type="button" class="ag-action ag-icon" aria-label="Día anterior" (click)="go(-1)"><ui-icon name="chevron_left" /></button>
+      <h2>
+        <button type="button" class="ag-date" aria-haspopup="dialog" title="Elegir fecha" (click)="togglePicker()">
+          {{ title() }}<ui-icon name="expand_more" [size]="20" />
         </button>
-        @if (picking()) {
-          <div class="ag-popover">
-            <ui-month
-              [year]="pickYear()"
-              [month]="pickMonth()"
-              [openDays]="monthDays()"
-              [selected]="day()"
-              [allowPast]="true"
-              (pick)="pickDay($event)"
-              (shift)="shiftPicker($event)"
-            />
-          </div>
-        }
+      </h2>
+      <button type="button" class="ag-action ag-icon" aria-label="Día siguiente" (click)="go(1)"><ui-icon name="chevron_right" /></button>
+      <button type="button" class="ag-action ag-today" [disabled]="isToday() && listing()" (click)="today()">
+        {{ isToday() && !listing() ? 'Ahora' : 'Hoy' }}
+      </button>
+    </div>
+    <div class="ag-actions">
+      <div class="ag-modes" role="group" aria-label="Vista de la agenda">
+        <button type="button" [attr.aria-pressed]="!listing()" (click)="switchMode(false)">
+          <ui-icon name="calendar_view_week" [size]="18" />Grilla
+        </button>
+        <button type="button" [attr.aria-pressed]="listing()" (click)="switchMode(true)">
+          <ui-icon name="format_list_bulleted" [size]="18" />Lista
+          <span class="ag-count">{{ appointments().length }}</span>
+        </button>
       </div>
-      <button type="button" class="ag-arrow" aria-label="Día siguiente" (click)="go(1)"><ui-icon name="chevron_right" /></button>
-      @if (!isToday()) {
-        <button type="button" class="ag-today" (click)="today()">Hoy</button>
+      @if (canEdit() && requests().length) {
+        <button type="button" class="ag-action ag-inbox" [attr.aria-expanded]="requestsOpen()" (click)="requestsOpen.set(!requestsOpen())">
+          <ui-icon name="inbox" [size]="19" />Solicitudes<span class="ag-count">{{ requests().length }}</span>
+        </button>
       }
+      <button type="button" class="ag-action ag-icon ag-expand" [attr.aria-pressed]="expanded()"
+        [title]="expanded() ? 'Reducir agenda' : 'Ampliar agenda'" [attr.aria-label]="expanded() ? 'Reducir agenda' : 'Ampliar agenda'"
+        (click)="expanded.set(!expanded())">
+        <ui-icon [name]="expanded() ? 'close_fullscreen' : 'open_in_full'" [size]="19" />
+      </button>
     </div>
   </header>
 
-  <div class="ag-filters">
+  <div class="ag-tools">
+    @if (listing()) {
+      <label class="ag-search">
+        <ui-icon name="search" [size]="21" />
+        <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)"
+          [placeholder]="doctor ? 'Buscar paciente o práctica' : 'Buscar paciente o profesional'"
+          aria-label="Buscar turnos" />
+      </label>
+      <ui-select class="ag-status-filter" [ngModel]="status()" (ngModelChange)="status.set($event)" [options]="statusOptions" />
+    } @else {
+      @if (!doctor) {
+        <div class="ag-views" role="group" aria-label="Agrupar columnas por">
+          @for (option of viewOptions; track option.value) {
+            <button type="button" [attr.aria-pressed]="view() === option.value" (click)="pickView(option.value)">{{ option.label }}</button>
+          }
+        </div>
+      }
+      <div class="ag-jumps">
+        <button type="button" class="ag-action" [disabled]="!gridAppointments().length" (click)="jumpTo(gridAppointments()[0])">
+          <ui-icon name="vertical_align_top" [size]="18" />Primer turno
+        </button>
+        @if (gridAppointments().length > 1) {
+          <button type="button" class="ag-action" (click)="jumpTo(gridAppointments()[gridAppointments().length - 1])">
+            <ui-icon name="vertical_align_bottom" [size]="18" />Último turno
+          </button>
+        }
+      </div>
+    }
     @if (!doctor) {
-    <div class="ag-views" role="group" aria-label="Ver la agenda por">
-      @for (option of viewOptions; track option.value) {
-        <button type="button" [class.is-current]="view() === option.value" [attr.aria-pressed]="view() === option.value" (click)="pickView(option.value)">{{ option.label }}</button>
-      }
-    </div>
-    <ui-select
-      class="ag-filter"
-      [ngModel]="specialtyFilter()"
-      (ngModelChange)="pickSpecialty($event)"
-      [options]="specialtyOptions()"
-      placeholder="Todas las especialidades"
-    />
-    <ui-select
-      class="ag-filter"
-      [ngModel]="professionalFilter()"
-      (ngModelChange)="pickProfessional($event)"
-      [options]="professionalOptions()"
-      placeholder="Todos los profesionales"
-    />
-    @if (filtering()) {
-      <button type="button" class="ag-clear" (click)="clearFilters()"><ui-icon name="filter_alt_off" [size]="18" />Limpiar filtros</button>
+      <button type="button" class="ag-action ag-filter" [class.is-active]="filtering()" [attr.aria-expanded]="filtersOpen()"
+        [title]="filterLabel()" (click)="filtersOpen.set(!filtersOpen())">
+        <ui-icon name="tune" [size]="19" /><span class="truncate">{{ filterLabel() }}</span>
+      </button>
     }
-    }
-    <ul class="ag-legend" aria-label="Qué significa cada color">
-      @for (item of legend; track item.tone) {
-        <li [attr.data-tone]="item.tone"><i aria-hidden="true"></i>{{ item.label }}</li>
-      }
-    </ul>
+    <button type="button" class="ag-action ag-icon" aria-label="Cómo usar la agenda" title="Cómo usar la agenda" (click)="helpOpen.set(true)">
+      <ui-icon name="help" [size]="21" />
+    </button>
   </div>
-
-  @if (error()) {
-    <p class="ag-error" role="alert">{{ error() }}</p>
+  @if (!doctor && filtersOpen()) {
+    <div class="ag-filters">
+      <ui-select [ngModel]="specialtyFilter()" (ngModelChange)="pickSpecialty($event)"
+        [options]="specialtyOptions()" placeholder="Todas las especialidades" />
+      <ui-select [ngModel]="professionalFilter()" (ngModelChange)="pickProfessional($event)"
+        [options]="professionalOptions()" placeholder="Todos los profesionales" />
+      <button type="button" class="ag-action" (click)="clearFilters()"><ui-icon name="filter_alt_off" [size]="18" />Limpiar filtros</button>
+    </div>
   }
 
-  <div class="ag-body" [class.has-side]="canEdit() && requests().length">
-    <div #scroller class="ag-scroller" [class.is-loading]="loading()">
-        <div class="ag-grid" [style.--cols]="columns().length || 1">
-          <div class="ag-corner"></div>
-          @if (!columns().length) {
-            <div class="ag-head text-muted">{{ emptyMessage() }}</div>
+  @if (error()) {
+    <p class="ag-error" role="alert">{{ error() }} <button type="button" class="ag-action" (click)="load()">Reintentar</button></p>
+  }
+
+  @let hasSide = canEdit() && requestsOpen() && requests().length > 0;
+  <div class="ag-body" [class.has-side]="hasSide" [attr.aria-busy]="loading()">
+    @if (listing()) {
+      <div class="ag-list">
+        @if (data()) {
+          <div class="ag-list-head" role="status">
+            <span>{{ results().length }} {{ results().length === 1 ? 'turno' : 'turnos' }}</span>
+            <span>Paciente y práctica</span>
+            <span>{{ doctor ? 'Consultorio' : 'Profesional' }}</span>
+            <span>Estado</span>
+          </div>
+          @for (item of results(); track item.id) {
+            @let state = shown(item);
+            <button type="button" class="ag-row" [attr.data-tone]="tones[state]" (click)="open.set(item)">
+              <span class="ag-hour"><strong>{{ clock(minuteOf(item.start)) }}</strong><small>{{ clock(minuteOf(item.end)) }}</small></span>
+              <span class="ag-patient">
+                <strong>{{ item.patient }}</strong>
+                @if (item.isOverbook) { <span class="ag-tag">Sobreturno</span> }
+                <small>{{ item.appointmentType }}</small>
+              </span>
+              <span class="ag-prof">
+                @if (doctor) {
+                  {{ item.room || 'Sin consultorio' }}<small>{{ item.location }}</small>
+                } @else {
+                  {{ item.professional }}<small>{{ item.room || item.specialty }}</small>
+                }
+              </span>
+              <span class="ag-state">{{ labels[state] }}</span>
+              <ui-icon name="chevron_right" [size]="20" />
+            </button>
+          } @empty {
+            <div class="ag-empty">
+              @if (filtering() || status() || query()) {
+                <ui-empty message="No encontramos turnos con esos filtros." />
+                <button type="button" class="ag-action" (click)="clearFilters()">Ver todos los turnos</button>
+              } @else {
+                <ui-empty message="No hay turnos para este día." />
+                @if (canEdit()) {
+                  <button type="button" class="ag-action" (click)="pickView(views.Professional); switchMode(false)">Ver horarios en la grilla</button>
+                }
+              }
+            </div>
           }
+        } @else if (loading()) {
+          <p class="ag-empty" role="status">Cargando agenda…</p>
+        }
+      </div>
+    } @else if (!columns().length) {
+      <div class="ag-empty">
+        @if (loading()) {
+          <p role="status">Cargando agenda…</p>
+        } @else if (!error()) {
+          <ui-empty [message]="emptyMessage()" />
+          @if (filtering()) {
+            <button type="button" class="ag-action" (click)="clearFilters()">Limpiar filtros</button>
+          }
+        }
+      </div>
+    } @else {
+      <div #scroller class="ag-scroller" [class.is-loading]="loading()">
+        <div class="ag-grid" [style.--cols]="columns().length">
+          <div class="ag-corner">Hora</div>
           @for (col of columns(); track col.id) {
             <div class="ag-head">
               @if (col.professional) {
@@ -79,13 +157,13 @@
                 <span class="ag-head-icon" aria-hidden="true"><ui-icon [name]="view() === views.Room ? 'meeting_room' : 'monitor_heart'" [size]="18" /></span>
               }
               <div class="min-w-0">
-                <p class="truncate font-semibold">{{ col.name }}</p>
+                <p class="truncate font-semibold" [title]="col.name">{{ col.name }}</p>
                 @if (col.caption) {
                   <p class="truncate text-xs text-muted">{{ col.caption }}</p>
                 }
                 @if (col.professional && maxOverbooks() !== null) {
                   @let used = overbooksOf(col.professional.id);
-                  <p class="ag-quota" [class.is-full]="used >= maxOverbooks()!" [attr.title]="'Sobreturnos de hoy: ' + used + ' de ' + maxOverbooks()">
+                  <p class="ag-quota" [class.is-full]="used >= maxOverbooks()!" [attr.title]="'Sobreturnos del día: ' + used + ' de ' + maxOverbooks()">
                     Sobreturnos {{ used }}/{{ maxOverbooks() }}
                   </p>
                 }
@@ -95,20 +173,13 @@
 
           <div class="ag-times" [style.height.px]="height()">
             @for (row of rows(); track row) {
-              <span [style.top.px]="top(row)">{{ clock(row) }}</span>
+              <span [class.is-hour]="row % 60 === 0" [style.visibility]="isToday() && nowMinute() >= row - 4 && nowMinute() <= row + 14 ? 'hidden' : null" [style.top.px]="top(row)">{{ clock(row) }}</span>
+            }
+            @if (nowLine() !== null) {
+              <strong class="ag-clock" [style.top.px]="nowLine()">{{ clock(nowMinute()) }}</strong>
             }
           </div>
 
-          @if (!columns().length) {
-            <div class="ag-col is-empty" [style.height.px]="height()">
-              @for (row of rows(); track row) {
-                <div class="ag-cell" [style.top.px]="top(row)" [style.height.px]="rowHeight"></div>
-              }
-              @if (nowLine() !== null) {
-                <div class="ag-now" [style.top.px]="nowLine()"></div>
-              }
-            </div>
-          }
           @for (column of columns(); track column.id) {
             @let col = this.column(column);
             <div
@@ -129,24 +200,30 @@
                 <div class="ag-now" [style.top.px]="nowLine()"></div>
               }
               @for (card of col.cards; track card.appointment.id; let index = $index) {
+                @let state = shown(card.appointment);
                 <button
                   type="button"
                   class="ag-card"
-                  [attr.data-tone]="tones[shown(card.appointment)]"
+                  [attr.data-tone]="tones[state]"
                   [class.is-overbook]="card.appointment.isOverbook"
                   [class.is-hidden]="hidden(card.appointment)"
                   [class.is-bounce]="bounce() === card.appointment.id"
                   [class.is-fixed]="!canEdit() || !movable(card.appointment.status)"
-                  [class.is-short]="card.duration < 25"
+                  [class.is-short]="card.duration < 20"
                   [style.top.px]="card.top"
                   [style.height.px]="card.height"
                   [style.--i]="index"
-                  [attr.aria-label]="card.appointment.patient + ', ' + clock(card.from) + ', ' + labels[shown(card.appointment)]"
+                  [attr.aria-label]="card.appointment.patient + ', ' + clock(card.from) + ', ' + labels[state] + (card.appointment.isOverbook ? ', sobreturno' : '')"
                   (pointerdown)="startCard($event, card.appointment)"
+                  [title]="card.appointment.patient + ' · ' + clock(card.from) + '–' + clock(card.from + card.duration) + ' · ' + labels[state] + ' · ' + card.appointment.appointmentType"
                   (keydown.enter)="open.set(card.appointment)"
+                  (keydown.space)="$event.preventDefault(); open.set(card.appointment)"
                 >
-                  <span class="ag-card-name">{{ card.appointment.patient }}</span>
-                  <span class="ag-card-meta">{{ clock(card.from) }}–{{ clock(card.from + card.duration) }} · {{ byProfessional() ? card.appointment.appointmentType : card.appointment.professional }}</span>
+                  <span class="ag-card-name">@if (card.duration < 20) { {{ clock(card.from) }} · }{{ card.appointment.patient }}</span>
+                  <span class="ag-card-meta">{{ clock(card.from) }} · {{ labels[state] }}</span>
+                  @if (card.duration >= 30) {
+                    <span class="ag-card-meta">{{ byProfessional() ? card.appointment.appointmentType : card.appointment.professional }}</span>
+                  }
                   @if (card.appointment.isOverbook) {
                     <span class="ag-tag">Sobreturno</span>
                   }
@@ -171,28 +248,29 @@
             </div>
           }
         </div>
-    </div>
+      </div>
+    }
 
-    @if (canEdit() && requests().length) {
+    @if (hasSide) {
       <aside class="ag-side">
         <p class="ag-side-title">
           <ui-icon name="inbox" [size]="18" />Solicitudes
-          <button type="button" class="ag-help" aria-label="Cómo usar las solicitudes" (click)="helpOpen.set(true)"><ui-icon name="help" [size]="18" /></button>
-          <span class="ag-side-count">{{ requests().length }}</span>
+          <button type="button" class="ag-action ag-icon ml-auto" aria-label="Cerrar solicitudes" (click)="requestsOpen.set(false)"><ui-icon name="close" [size]="19" /></button>
         </p>
         <div class="ag-side-list">
           @for (request of requests(); track request.id; let index = $index) {
-            <div class="ag-request" [style.--i]="index" [class.is-hidden]="drop()?.request?.id === request.id" role="button"
+            <div class="ag-request" [class.is-static]="listing() || !byProfessional()" [style.--i]="index" [class.is-hidden]="drop()?.request?.id === request.id" role="button"
               tabindex="0"
               [attr.aria-label]="'Solicitud de ' + request.name"
               (pointerdown)="startRequest($event, request)"
+              (click)="(listing() || !byProfessional()) && openRequest.set(request)"
               (keydown.enter)="openRequest.set(request)"
               (keydown.space)="$event.preventDefault(); openRequest.set(request)">
-              <ui-icon name="drag_indicator" [size]="18" class="ag-grip" />
+              @if (!listing() && byProfessional()) { <ui-icon name="drag_indicator" [size]="18" class="ag-grip" /> }
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold">{{ request.name }}</p>
                 <p class="truncate text-xs text-muted">{{ request.appointmentType }} · {{ request.professional }}</p>
-                <p class="truncate text-xs text-muted">Pidió {{ when(request.start) }}</p>
+                <p class="text-xs text-muted">Pidió {{ when(request.start) }}</p>
               </div>
             </div>
           }
@@ -200,18 +278,6 @@
       </aside>
     }
   </div>
-
-  <p class="ag-hint">
-    @if (canEdit() && view() === views.Room) {
-      Arrastrá un turno a otro consultorio o a otro horario; sigue con el mismo profesional. Para crear un turno, volvé a la vista por profesionales.
-    } @else if (canEdit() && view() === views.Equipment) {
-      Arrastrá un turno para cambiarle el horario; el equipo lo decide la práctica. Para crear un turno, volvé a la vista por profesionales.
-    } @else if (canEdit()) {
-      Arrastrá un turno para moverlo, o arrastrá sobre un espacio libre para crear uno. Siempre te pedimos confirmación antes de guardar.
-    } @else {
-      Tocá un turno para ver todos sus datos.
-    }
-  </p>
 </section>
 
 @if (drop(); as pending) {
@@ -267,10 +333,22 @@
   <agenda-detail [appointment]="appointment" [professionals]="allProfessionals()" [canEdit]="canEdit()" (changed)="afterChange()" (closed)="open.set(null)" />
 }
 
-<ui-modal [open]="helpOpen()" title="Solicitudes" (closed)="helpOpen.set(false)">
-  <p class="text-sm leading-relaxed text-ink/75">
-    Tocá una solicitud para aprobarla, reprogramarla o rechazarla. También podés arrastrarla a la grilla para darle el turno en ese horario.
-  </p>
+<ui-modal [open]="picking()" title="Elegir fecha" (closed)="picking.set(false)">
+  <ui-month [year]="pickYear()" [month]="pickMonth()" [openDays]="monthDays()" [selected]="day()"
+    [allowPast]="true" (pick)="pickDay($event)" (shift)="shiftPicker($event)" />
+</ui-modal>
+
+<ui-modal [open]="helpOpen()" title="Cómo usar la agenda" (closed)="helpOpen.set(false)">
+  <div class="grid gap-4 leading-relaxed">
+    <p>Elegí la fecha para consultar otro día. Tocá un turno para ver sus datos.</p>
+    <p>En <strong>Lista</strong> podés buscar por nombre o práctica y filtrar por estado.</p>
+    <p>En <strong>Grilla</strong> las franjas blancas indican el horario de atención y las grises quedan fuera del horario habitual.</p>
+    @if (canEdit()) {
+      <p>En <strong>Profesionales</strong>, tocá un espacio libre para crear un turno. También podés arrastrar para marcar la duración o mover un turno. Siempre vas a poder revisar el cambio antes de guardarlo.</p>
+      <p>En <strong>Consultorios</strong> podés cambiar la sala o la hora. En <strong>Equipos</strong> solo podés cambiar la hora.</p>
+      <p>En <strong>Solicitudes</strong>, tocá un pedido para revisarlo o arrastralo a la grilla de profesionales para asignarle un horario.</p>
+    }
+  </div>
 </ui-modal>
 
 @if (openRequest(); as request) {
