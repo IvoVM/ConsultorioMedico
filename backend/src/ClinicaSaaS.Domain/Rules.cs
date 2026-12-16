@@ -84,16 +84,14 @@ public static class SchedulingRules
     public static bool CanReschedule(AppointmentStatus status) =>
         status is AppointmentStatus.Booked or AppointmentStatus.Rescheduled;
 
-    // How long a booking may stay unattended after its end before the system records the patient as absent.
-    public static readonly TimeSpan NoShowGrace = TimeSpan.FromHours(1);
+    // An elapsed booking needs a decision from the desk. Time alone never establishes absence.
+    public static bool CanMarkNoShow(AppointmentStatus status, DateTimeOffset start, DateTimeOffset now) =>
+        status is AppointmentStatus.Booked or AppointmentStatus.Rescheduled && start <= now;
 
-    public static bool BecomesNoShow(AppointmentStatus status, DateTimeOffset end, DateTimeOffset now) =>
-        status is AppointmentStatus.Booked or AppointmentStatus.Rescheduled && end + NoShowGrace <= now;
-
-    // Someone marked absent who shows up late the same day can still go to the waiting room.
+    // Late arrivals, including a corrected absence, belong to the waiting room of their own day.
     public static bool CanCheckIn(AppointmentStatus status, DateTimeOffset start, DateTimeOffset now, TimeZoneInfo zone) =>
-        status is AppointmentStatus.Booked or AppointmentStatus.Rescheduled
-        || (status == AppointmentStatus.NoShow && LocalDate(start, zone) == LocalDate(now, zone));
+        status is AppointmentStatus.Booked or AppointmentStatus.Rescheduled or AppointmentStatus.NoShow
+        && LocalDate(start, zone) == LocalDate(now, zone);
 
     // A public request keeps its slot only for a while; after that the slot opens again and front desk has to re-place it.
     public static readonly TimeSpan RequestHold = TimeSpan.FromHours(12);

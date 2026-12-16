@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { RouteParam } from '../../app.routes.enum';
 import { MediaWatcherService, UiEmpty, SelectOption, ToastService, UiAvatar, UiButton, UiIcon, UiModal, UiMonth, UiSelect, formatFecha, localDate } from 'ui';
-import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
+import { AppointmentFlag, displayLabels, displayTones, shownStatus } from '../appointments/models/appointment-review';
 import {
   PX_PER_MINUTE,
   ROW_MINUTES,
@@ -31,9 +31,7 @@ import {
   minutesOf,
   movable,
   shiftDay,
-  shownStatus,
   spans,
-  statusTone,
 } from './agenda-time';
 import { AgendaView, NO_ROOM, agendaViewLabels } from './agenda-view';
 import { AgendaCreate } from './agenda-create';
@@ -100,10 +98,11 @@ export class AgendaPage {
   readonly viewOptions = (Object.keys(agendaViewLabels) as AgendaView[]).map((value) => ({ value, label: agendaViewLabels[value] }));
   // A professional only sees their own agenda, so the specialty and professional pickers are front desk's.
   readonly doctor = clinicaSession.role() === TenantRole.Doctor;
-  readonly labels = appointmentStatusLabels;
-  readonly tones = statusTone;
+  readonly labels = displayLabels;
+  readonly tones = displayTones;
   readonly shown = (item: AppointmentDto) => shownStatus(item, this.now().getTime());
   readonly ppm = PX_PER_MINUTE;
+  readonly rowMinutes = ROW_MINUTES;
   readonly rowHeight = ROW_MINUTES * PX_PER_MINUTE;
   readonly day = signal(localDate(new Date()));
   readonly data = signal<AgendaDayDto | null>(null);
@@ -130,11 +129,12 @@ export class AgendaPage {
   readonly status = signal('');
   readonly statusOptions: SelectOption[] = [
     { value: '', label: 'Todos los estados' },
-    ...Object.entries(appointmentStatusLabels)
+    ...Object.entries(displayLabels)
       .filter(([key]) => key !== AppointmentStatus.Cancelled)
       .map(([value, label]) => ({ value, label })),
   ];
-  private readonly now = signal(new Date());
+  readonly now = signal(new Date());
+  readonly pastDay = computed(() => this.day() < localDate(this.now()));
   private readonly injector = inject(Injector);
   private loadId = 0;
   private gridPosition?: { top: number; left: number };
@@ -178,6 +178,15 @@ export class AgendaPage {
       return words.every((word) => text.includes(word));
     });
   });
+  readonly reviewCount = computed(() => this.appointments().filter((item) => this.shown(item) === AppointmentFlag.Review).length);
+  readonly reviewing = computed(() => this.listing() && this.status() === AppointmentFlag.Review);
+
+  reviewDay() {
+    this.query.set('');
+    this.status.set(AppointmentFlag.Review);
+    this.switchMode(true);
+  }
+
   readonly gridAppointments = computed(() => this.appointments().filter((item) => !!this.columnOf(item)));
   readonly filterLabel = computed(() =>
     this.seen().get(this.professionalFilter())?.name || this.specialtyFilter() || 'Filtros',
@@ -399,7 +408,7 @@ export class AgendaPage {
     const from = minutesOf(appointment.start);
     const column = this.columnOf(appointment) ?? '';
     const base = { kind: DropKind.Move, appointment, professionalId: appointment.professionalId, column, origin: column, start: from, duration: durationOf(appointment), anchor: from, x: event.clientX, y: event.clientY, moved: false };
-    if (!this.canEdit() || !movable(appointment.status)) {
+    if (!this.canEdit() || this.pastDay() || !movable(appointment.status)) {
       this.drag.set({ ...base, grab: 0, locked: true });
       return;
     }
@@ -411,7 +420,7 @@ export class AgendaPage {
   // A request is placed on a professional, so it only drags in the view by professional.
   startRequest(event: PointerEvent, request: BookingRequestDto) {
     if (event.button !== 0 || !this.canEdit()) return;
-    if (this.listing() || !this.byProfessional()) return;
+    if (this.listing() || !this.byProfessional() || this.pastDay()) return;
     event.preventDefault();
     const first = this.professionals().find((item) => item.specialty === request.specialty);
     const type = first?.types.find((item) => item.name === request.appointmentType);
@@ -437,6 +446,7 @@ export class AgendaPage {
     const minute = this.minuteAt(event.clientY, col.id);
     if (minute === null) return;
     const start = this.snap(minute);
+    if (inPast(this.day(), start)) return;
     this.drag.set({
       kind: DropKind.Create,
       professionalId: col.professional.id,

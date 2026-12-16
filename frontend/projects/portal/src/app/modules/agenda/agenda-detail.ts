@@ -4,9 +4,9 @@ import { RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { AgendaDayDto, AgendaProfessionalDto, AgendaService, AppointmentDto, AppointmentStatus, AppointmentsService, TenantRole, clinicaSession, errorMessage } from 'sdk';
 import { SelectOption, ToastService, UiAvatar, UiButton, UiField, UiIcon, UiModal, UiMonth, UiSelect, formatFecha, localDate } from 'ui';
-import { AppRoute, patientParams } from '../../app.routes.enum';
-import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
-import { bounds, clock, dayTitle, durationOf, inPast, isOverbook, isoAt, minutesOf, movable, spans, statusTone } from './agenda-time';
+import { AppRoute, appointmentParams, patientParams } from '../../app.routes.enum';
+import { AppointmentFlag, displayLabels, displayTones, shownStatus } from '../appointments/models/appointment-review';
+import { bounds, clock, dayTitle, durationOf, inPast, isOverbook, isoAt, minutesOf, movable, spans } from './agenda-time';
 
 enum DetailMode {
   Info = 'info',
@@ -37,6 +37,7 @@ export class AgendaDetail {
   private readonly toasts = inject(ToastService);
 
   readonly appointment = input.required<AppointmentDto>();
+  readonly now = input.required<Date>();
   readonly professionals = input<AgendaProfessionalDto[]>([]);
   readonly canEdit = input(false);
   readonly changed = output<void>();
@@ -47,8 +48,17 @@ export class AgendaDetail {
   readonly patientParams = patientParams;
   readonly canSeeHistory = computed(() => clinicaSession.role() === TenantRole.Doctor);
   readonly status = AppointmentStatus;
-  readonly labels = appointmentStatusLabels;
-  readonly tones = statusTone;
+  readonly labels = displayLabels;
+  readonly tones = displayTones;
+  readonly appointmentParams = appointmentParams;
+  readonly state = computed(() => shownStatus(this.appointment(), this.now().getTime()));
+  readonly review = computed(() => this.state() === AppointmentFlag.Review);
+  readonly waiting = computed(() => this.appointment().status === AppointmentStatus.CheckedIn);
+  readonly elapsed = computed(() => Date.parse(this.appointment().end) <= this.now().getTime());
+  readonly sameDay = computed(() => this.day() === localDate(this.now()));
+  readonly canAttend = computed(() => this.canSeeHistory() && (
+    this.review() || this.waiting() || this.appointment().status === AppointmentStatus.InProgress
+  ));
   readonly mode = signal(DetailMode.Info);
   readonly confirmation = signal<Confirmation | null>(null);
   readonly saving = signal(false);
@@ -76,14 +86,12 @@ export class AgendaDetail {
     { value: '', label: 'Particular' },
     ...(this.professional()?.insurers ?? []).map((insurer) => ({ value: insurer.id, label: insurer.name })),
   ]);
-  readonly canMove = computed(() => this.canEdit() && movable(this.appointment().status));
-  // A patient already in the waiting room can still leave, so the booking can be cancelled, but not moved.
-  readonly canCancel = computed(() => this.canEdit() && (this.booked() || this.appointment().status === AppointmentStatus.CheckedIn));
-  readonly canCheckIn = computed(() => this.canEdit() && (this.booked() || this.lateArrival()));
-  readonly canMarkAbsent = computed(() => this.canEdit() && this.booked());
-  private readonly booked = computed(() => this.appointment().status === AppointmentStatus.Booked || this.appointment().status === AppointmentStatus.Rescheduled);
-  // The system marks unattended bookings absent; a patient who still shows up that day can go to the waiting room.
-  private readonly lateArrival = computed(() => this.appointment().status === AppointmentStatus.NoShow && this.day() === localDate(new Date()));
+  private readonly booked = computed(() => movable(this.appointment().status));
+  readonly canMove = computed(() => this.canEdit() && this.booked());
+  readonly canCancel = computed(() => this.canEdit() && (this.booked() || this.waiting()));
+  readonly canCheckIn = computed(() => this.canEdit() && this.sameDay() &&
+    (this.booked() || this.appointment().status === AppointmentStatus.NoShow));
+  readonly canMarkAbsent = computed(() => this.canEdit() && this.booked() && Date.parse(this.appointment().start) <= this.now().getTime());
   readonly canEditData = computed(() => this.canEdit() && this.appointment().status !== AppointmentStatus.Completed && this.appointment().status !== AppointmentStatus.Cancelled);
   private readonly savedInsurerId = computed(() => this.professional()?.insurers.find((item) => item.name === this.appointment().insurer)?.id ?? '');
   readonly coverageDirty = computed(
@@ -221,7 +229,8 @@ export class AgendaDetail {
   noShow() {
     this.ask({
       title: 'Marcar ausente',
-      message: `El turno de ${this.appointment().patient} queda como ausente.`,
+      message: `Confirmá que ${this.appointment().patient} no vino al turno del ${dayTitle(this.day())} a las ${clock(this.from())}. Se registrará la ausencia.`,
+      danger: true,
       back: DetailMode.Info,
       run: async () => {
         await this.call(this.appointmentsApi.markNoShow(this.appointment().id));
@@ -232,13 +241,15 @@ export class AgendaDetail {
 
   cancel() {
     this.ask({
-      title: 'Cancelar turno',
-      message: `Se cancela el turno de ${this.appointment().patient}: sale de la agenda y el horario queda libre. Queda en el historial, en Cancelados. No se puede deshacer.`,
+      title: this.waiting() ? 'Se fue sin atenderse' : 'Cancelar turno',
+      message: this.waiting()
+        ? `${this.appointment().patient} llegó y se fue sin atenderse. El turno quedará cancelado en el historial y saldrá de la sala de espera.`
+        : `El turno de ${this.appointment().patient} saldrá de la agenda y quedará como cancelado en el historial. No se puede deshacer.`,
       danger: true,
       back: DetailMode.Info,
       run: async () => {
         await this.call(this.appointmentsApi.cancelAppointment(this.appointment().id));
-        this.toasts.success('Turno cancelado', `El horario de las ${clock(this.from())} quedó libre.`);
+        this.toasts.success('Turno cancelado', 'La cancelación quedó registrada en el historial.');
       },
     });
   }

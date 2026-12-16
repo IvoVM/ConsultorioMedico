@@ -75,7 +75,12 @@
             <td data-name="Profesional">{{ item.professional }}</td>
             <td data-name="Especialidad">{{ item.specialty || 'Sin especialidad' }}</td>
             <td data-name="Sede">{{ site(item) }}</td>
-            <td data-name="Estado"><ui-badge [tone]="tone(item.status)">{{ statusLabels[item.status] }}</ui-badge></td>
+            <td data-name="Estado">
+              <ui-badge [tone]="tone(item.status)">{{ statusLabels[item.status] }}</ui-badge>
+              @if (shown(item) === review) {
+                <a class="text-link ml-2" [routerLink]="route.Agenda" [queryParams]="appointmentParams(item)">Revisar</a>
+              }
+            </td>
             <td class="whitespace-nowrap"><ui-button variant="ghost" (click)="openDetail(item)">Detalle</ui-button></td>
           </tr>
         }
@@ -95,6 +100,9 @@
     <div class="flex flex-wrap items-center gap-3">
       <ui-badge [tone]="tone(item.status)">{{ statusLabels[item.status] }}</ui-badge>
       <span class="text-sm text-ink/70">{{ item.start | fecha }}</span>
+        @if (shown(item) === review) {
+          <a class="text-link" [routerLink]="route.Agenda" [queryParams]="appointmentParams(item)">Revisar en la agenda</a>
+        }
     </div>
     <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
       <div><dt class="font-semibold text-ink/70">Profesional</dt><dd>{{ item.professional }}</dd></div>

@@ -86,7 +86,7 @@
                 <td class="whitespace-nowrap font-semibold tabular-nums">{{ timeLabel(appointment.start) }}</td>
                 <td data-name="Paciente" class="font-semibold">{{ appointment.patient }}</td>
                 <td data-name="Motivo">{{ appointment.visitReason || '—' }}</td>
-                <td data-name="Estado"><ui-badge [tone]="appointment.status === status.Cancelled || appointment.status === status.NoShow ? 'warn' : appointment.status === status.Completed ? 'ok' : 'muted'">{{ statusLabels[appointment.status] }}</ui-badge></td>
+                <td data-name="Estado"><ui-badge [tone]="appointment.status === status.Cancelled || appointment.status === status.NoShow ? 'warn' : appointment.status === status.Completed ? 'ok' : 'muted'">{{ statusLabels[shown(appointment)] }}</ui-badge></td>
                 <td class="whitespace-nowrap"><a class="text-link" [routerLink]="route.Historia" [queryParams]="patientParams(appointment.patientId)">Historia</a></td>
               </tr>
             }
@@ -106,7 +106,7 @@
       [note]="loading() ? '' : (requests().length ? 'para confirmar' : 'al día')"
       [tone]="requests().length ? tone.Warn : tone.Ok"
     />
-    <ui-stat label="Ausentes y cancelados" icon="event_busy" [value]="loading() ? '–' : missed()" [note]="loading() ? '' : (missed() ? 'para revisar' : 'ninguno')" [tone]="missed() ? tone.Bad : tone.Ok" />
+    <ui-stat label="Ausentes y cancelados" icon="event_busy" [value]="loading() ? '–' : missed()" [note]="loading() ? '' : (missed() ? 'registrados' : 'ninguno')" [tone]="missed() ? tone.Bad : tone.Ok" />
   </div>
 
   <section class="panel rise min-w-0">

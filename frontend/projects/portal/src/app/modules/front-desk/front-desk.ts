@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AppointmentDto, AppointmentStatus, AppointmentsService, BillingService, ClinicService, InvoiceDto, InvoiceStatus, PaymentMethod, errorMessage } from 'sdk';
 import { FechaPipe, UiButton, UiEmpty, UiHelp, UiIcon, UiInvoice, UiSkeleton, formatMoney, localDate } from 'ui';
 import { Observable, firstValueFrom } from 'rxjs';
-import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
+import { AppointmentFlag, displayLabels, shownStatus } from '../appointments/models/appointment-review';
 import { invoiceStatusLabels } from '../billing/models/invoice-labels';
 import { cardBrandOptions, invoiceSource, invoiceView, paymentOptions } from '../billing/models/invoice-view';
 import { AppRoute, appointmentParams } from '../../app.routes.enum';
@@ -28,7 +28,13 @@ export class FrontDeskPage {
   private readonly appointmentsApi = inject(AppointmentsService);
   private readonly billing = inject(BillingService);
   private readonly clinic = inject(ClinicService);
-  readonly statusLabels = appointmentStatusLabels;
+  readonly statusLabels = displayLabels;
+  readonly reviewFlag = AppointmentFlag.Review;
+  readonly shown = shownStatus;
+
+  started(appointment: AppointmentDto) {
+    return Date.parse(appointment.start) <= Date.now();
+  }
   readonly invoiceStatusLabels = invoiceStatusLabels;
   readonly paymentOptions = paymentOptions;
   readonly brandOptions = cardBrandOptions;

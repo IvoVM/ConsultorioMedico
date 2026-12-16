@@ -1,10 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppointmentDto, AppointmentStatus, AppointmentsService, ClinicalService, DiagnosisDto, EncounterDto, errorMessage } from 'sdk';
-import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
-import { AppRoute, patientParams } from '../../app.routes.enum';
-import { FechaPipe, UiButton, UiCalendar, UiEmpty, UiField, UiSkeleton, UiTable } from 'ui';
+import { displayLabels, shownStatus } from '../appointments/models/appointment-review';
+import { AppRoute, RouteParam, patientParams } from '../../app.routes.enum';
+import { FechaPipe, UiButton, UiCalendar, UiEmpty, UiField, UiSkeleton, UiTable, localDate } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { SignModal } from './sign-modal';
 
@@ -17,7 +17,9 @@ import { SignModal } from './sign-modal';
 export class DoctorPage {
   private readonly appointmentsApi = inject(AppointmentsService);
   private readonly clinical = inject(ClinicalService);
-  readonly statusLabels = appointmentStatusLabels;
+  private readonly injector = inject(Injector);
+  readonly shown = shownStatus;
+  readonly statusLabels = displayLabels;
   readonly statuses = AppointmentStatus;
   readonly route = AppRoute;
   readonly patientParams = patientParams;
@@ -35,7 +37,7 @@ export class DoctorPage {
   readonly asking = signal(false);
   readonly notice = signal('');
   readonly visit = signal<{ appointmentId: string; patientId: string; patient: string; start: string; type?: string } | null>(null);
-  date = new Date().toISOString().slice(0, 10);
+  date = localDate(new Date());
   encounterId = '';
   note = '';
   plan = '';
@@ -47,7 +49,20 @@ export class DoctorPage {
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    void this.load();
+    const params = inject(ActivatedRoute).snapshot.queryParamMap;
+    const date = params.get(RouteParam.Fecha);
+    const appointment = params.get(RouteParam.Turno);
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) this.date = date;
+    void this.load().then(() => {
+      if (!appointment || this.error() || this.date !== date) return;
+      const item = this.appointments().find((a) => a.id === appointment);
+      if (!item || !this.canAttend(item)) {
+        this.error.set('Este turno ya no está disponible para atender.');
+        return;
+      }
+      this.pick(item);
+      afterNextRender(() => document.getElementById('visit-form')?.scrollIntoView(), { injector: this.injector });
+    });
   }
 
   async load(quiet = false) {

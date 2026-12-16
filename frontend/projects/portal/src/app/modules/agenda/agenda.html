@@ -119,7 +119,10 @@
             </button>
           } @empty {
             <div class="ag-empty">
-              @if (filtering() || status() || query()) {
+              @if (reviewing() && !reviewCount()) {
+                <p class="ag-found" role="status"><ui-icon name="task_alt" />No quedan turnos por revisar en esta selección.</p>
+                <button type="button" class="ag-action" (click)="clearFilters()">Ver todos los turnos</button>
+              } @else if (filtering() || status() || query()) {
                 <ui-empty message="No encontramos turnos con esos filtros." />
                 <button type="button" class="ag-action" (click)="clearFilters()">Ver todos los turnos</button>
               } @else {
@@ -185,13 +188,13 @@
             <div
               class="ag-col"
               [attr.data-id]="column.id"
-              [class.is-editable]="canEdit() && !!column.professional"
+              [class.is-editable]="canEdit() && !pastDay() && !!column.professional"
               [class.is-off]="!accepts(column)"
               [style.height.px]="height()"
               (pointerdown)="startCreate($event, column)"
             >
               @for (row of rows(); track row) {
-                <div class="ag-cell" [class.is-open]="inAgenda(column, row)" [style.top.px]="top(row)" [style.height.px]="rowHeight"></div>
+                <div class="ag-cell" [class.is-open]="inAgenda(column, row)" [class.is-past]="pastDay() || (isToday() && row + rowMinutes <= nowMinute())" [style.top.px]="top(row)" [style.height.px]="rowHeight"></div>
               }
               @for (range of col.blockouts; track $index) {
                 <div class="ag-off" [style.top.px]="range.top" [style.height.px]="range.height"><span>Bloqueo</span></div>
@@ -208,7 +211,7 @@
                   [class.is-overbook]="card.appointment.isOverbook"
                   [class.is-hidden]="hidden(card.appointment)"
                   [class.is-bounce]="bounce() === card.appointment.id"
-                  [class.is-fixed]="!canEdit() || !movable(card.appointment.status)"
+                  [class.is-fixed]="!canEdit() || pastDay() || !movable(card.appointment.status)"
                   [class.is-short]="card.duration < 20"
                   [style.top.px]="card.top"
                   [style.height.px]="card.height"
@@ -259,14 +262,14 @@
         </p>
         <div class="ag-side-list">
           @for (request of requests(); track request.id; let index = $index) {
-            <div class="ag-request" [class.is-static]="listing() || !byProfessional()" [style.--i]="index" [class.is-hidden]="drop()?.request?.id === request.id" role="button"
+            <div class="ag-request" [class.is-static]="listing() || !byProfessional() || pastDay()" [style.--i]="index" [class.is-hidden]="drop()?.request?.id === request.id" role="button"
               tabindex="0"
               [attr.aria-label]="'Solicitud de ' + request.name"
               (pointerdown)="startRequest($event, request)"
-              (click)="(listing() || !byProfessional()) && openRequest.set(request)"
+              (click)="(listing() || !byProfessional() || pastDay()) && openRequest.set(request)"
               (keydown.enter)="openRequest.set(request)"
               (keydown.space)="$event.preventDefault(); openRequest.set(request)">
-              @if (!listing() && byProfessional()) { <ui-icon name="drag_indicator" [size]="18" class="ag-grip" /> }
+              @if (!listing() && byProfessional() && !pastDay()) { <ui-icon name="drag_indicator" [size]="18" class="ag-grip" /> }
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold">{{ request.name }}</p>
                 <p class="truncate text-xs text-muted">{{ request.appointmentType }} · {{ request.professional }}</p>
@@ -278,6 +281,15 @@
       </aside>
     }
   </div>
+
+  @if (reviewCount() && !reviewing()) {
+    <button type="button" class="ag-review" (click)="reviewDay()">
+      <ui-icon name="pending_actions" [size]="20" />
+      <strong>{{ reviewCount() }} {{ reviewCount() === 1 ? 'turno' : 'turnos' }} por revisar</strong>
+      <span>Terminó el horario y falta registrar qué pasó.</span>
+      <ui-icon name="chevron_right" class="ml-auto" />
+    </button>
+  }
 </section>
 
 @if (drop(); as pending) {
@@ -330,7 +342,7 @@
 }
 
 @if (open(); as appointment) {
-  <agenda-detail [appointment]="appointment" [professionals]="allProfessionals()" [canEdit]="canEdit()" (changed)="afterChange()" (closed)="open.set(null)" />
+  <agenda-detail [appointment]="appointment" [now]="now()" [professionals]="allProfessionals()" [canEdit]="canEdit()" (changed)="afterChange()" (closed)="open.set(null)" />
 }
 
 <ui-modal [open]="picking()" title="Elegir fecha" (closed)="picking.set(false)">

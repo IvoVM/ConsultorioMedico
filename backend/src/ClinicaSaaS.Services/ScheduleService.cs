@@ -387,7 +387,7 @@ public partial class ScheduleService(
     {
         var appointment = await appointments.GetAsync(id, ct) ?? throw new NotFoundException("Turno no encontrado.");
         if (!SchedulingRules.CanCheckIn(appointment.Status, appointment.Start, clock.GetUtcNow(), timeZone.Zone))
-            throw new BusinessRuleException("Solo se puede pasar a sala de espera un turno reservado, o uno marcado ausente si el paciente llega ese mismo día.");
+            throw new BusinessRuleException("Solo se pueden admitir turnos de hoy que estén reservados, reprogramados o marcados como ausentes.");
         appointment.Status = AppointmentStatus.CheckedIn;
         await appointments.SaveAsync(ct);
         await audit.RecordAsync(currentUser.Id, "admision", "Turno", appointment.Id.ToString(), null, ct);
@@ -397,8 +397,8 @@ public partial class ScheduleService(
     public async Task<AppointmentDto> MarkNoShowAsync(Guid id, CancellationToken ct)
     {
         var appointment = await appointments.GetAsync(id, ct) ?? throw new NotFoundException("Turno no encontrado.");
-        if (appointment.Status is not (AppointmentStatus.Booked or AppointmentStatus.Rescheduled or AppointmentStatus.CheckedIn))
-            throw new BusinessRuleException("Solo se puede marcar ausente un turno que todavía no se atendió.");
+        if (!SchedulingRules.CanMarkNoShow(appointment.Status, appointment.Start, clock.GetUtcNow()))
+            throw new BusinessRuleException("Solo se puede marcar ausente un turno reservado o reprogramado que ya empezó y sin ingreso registrado.");
         appointment.Status = AppointmentStatus.NoShow;
         await appointments.SaveAsync(ct);
         await audit.RecordAsync(currentUser.Id, "ausente", "Turno", appointment.Id.ToString(), null, ct);
@@ -900,29 +900,6 @@ public partial class ScheduleService(
             .Where(client => client.DocumentNumber == document || client.DocumentNumber.ToLower() == document.ToLower())
             .Select(client => (Guid?)client.Id)
             .FirstOrDefaultAsync(ct);
-
-    // Bookings nobody attended an hour after they ended become absent, so every screen and report agrees.
-    public async Task<int> MarkOverdueNoShowsAsync(CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        var cutoff = now - SchedulingRules.NoShowGrace;
-        var overdue = await appointments.Appointments
-            .Where(a => (a.Status == AppointmentStatus.Booked || a.Status == AppointmentStatus.Rescheduled) && a.End <= cutoff)
-            .Select(a => a.Id)
-            .ToListAsync(ct);
-        var marked = 0;
-        foreach (var id in overdue)
-        {
-            var appointment = await appointments.GetAsync(id, ct);
-            if (appointment is null || !SchedulingRules.BecomesNoShow(appointment.Status, appointment.End, now))
-                continue;
-            appointment.Status = AppointmentStatus.NoShow;
-            marked++;
-        }
-        if (marked > 0)
-            await appointments.SaveAsync(ct);
-        return marked;
-    }
 
     private Task<AppointmentDto> LoadAppointmentAsync(Guid id, CancellationToken ct) =>
         appointments.Appointments.Where(a => a.Id == id).ToAppointmentDtos(currentUser.Id).FirstAsync(ct);

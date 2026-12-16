@@ -31,15 +31,15 @@ public class SchedulingRulesTests
     }
 
     [Fact]
-    public void Unattended_booking_becomes_absent_after_the_grace()
+    public void Desk_can_record_absence_only_after_start_and_before_admission()
     {
-        var end = At(10, 0);
+        var start = At(10, 0);
 
-        Assert.False(SchedulingRules.BecomesNoShow(AppointmentStatus.Booked, end, end + SchedulingRules.NoShowGrace - TimeSpan.FromMinutes(1)));
-        Assert.True(SchedulingRules.BecomesNoShow(AppointmentStatus.Booked, end, end + SchedulingRules.NoShowGrace));
-        Assert.True(SchedulingRules.BecomesNoShow(AppointmentStatus.Rescheduled, end, end.AddHours(5)));
-        Assert.False(SchedulingRules.BecomesNoShow(AppointmentStatus.CheckedIn, end, end.AddHours(5)));
-        Assert.False(SchedulingRules.BecomesNoShow(AppointmentStatus.Completed, end, end.AddHours(5)));
+        Assert.False(SchedulingRules.CanMarkNoShow(AppointmentStatus.Booked, start, start.AddMinutes(-1)));
+        Assert.True(SchedulingRules.CanMarkNoShow(AppointmentStatus.Booked, start, start));
+        Assert.True(SchedulingRules.CanMarkNoShow(AppointmentStatus.Rescheduled, start, start.AddHours(5)));
+        Assert.False(SchedulingRules.CanMarkNoShow(AppointmentStatus.CheckedIn, start, start.AddHours(5)));
+        Assert.False(SchedulingRules.CanMarkNoShow(AppointmentStatus.Completed, start, start.AddHours(5)));
     }
 
     [Fact]
@@ -51,7 +51,8 @@ public class SchedulingRulesTests
 
         Assert.True(SchedulingRules.CanCheckIn(AppointmentStatus.NoShow, start, sameDay, Zone));
         Assert.False(SchedulingRules.CanCheckIn(AppointmentStatus.NoShow, start, nextDay, Zone));
-        Assert.True(SchedulingRules.CanCheckIn(AppointmentStatus.Booked, start, nextDay, Zone));
+        Assert.True(SchedulingRules.CanCheckIn(AppointmentStatus.Booked, start, sameDay, Zone));
+        Assert.False(SchedulingRules.CanCheckIn(AppointmentStatus.Booked, start, nextDay, Zone));
         Assert.False(SchedulingRules.CanCheckIn(AppointmentStatus.Cancelled, start, sameDay, Zone));
     }
 

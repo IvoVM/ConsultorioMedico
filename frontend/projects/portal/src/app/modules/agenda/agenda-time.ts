@@ -6,16 +6,8 @@ export const PX_PER_MINUTE = 2.4;
 export const DAY_START = 0;
 export const DAY_END = 24 * 60;
 
-export { appointmentStatusTones as statusTone } from '../appointments/models/appointment-status-tones';
-
 export function movable(status: AppointmentStatus) {
   return status === AppointmentStatus.Booked || status === AppointmentStatus.Rescheduled;
-}
-
-// A booking whose time ended without the patient being admitted reads as absent on the agenda.
-export function shownStatus(appointment: AppointmentDto, now = Date.now()) {
-  const waiting = appointment.status === AppointmentStatus.Booked || appointment.status === AppointmentStatus.Rescheduled;
-  return waiting && new Date(appointment.end).getTime() <= now ? AppointmentStatus.NoShow : appointment.status;
 }
 
 export function minutesOf(iso: string) {

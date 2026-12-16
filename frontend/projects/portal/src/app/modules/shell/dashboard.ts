@@ -3,9 +3,9 @@ import { Router, RouterLink } from '@angular/router';
 import { AppointmentDto, AppointmentStatus, AppointmentsService, BookingRequestDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
 import { BoardColumn, MediaWatcherService, ToastService, UiBadge, UiBoard, UiButton, UiEmpty, UiIcon, UiModal, UiSkeleton, UiStat, UiTable, UiTone, formatFecha, greeting, todayLabel } from 'ui';
 import { Observable, firstValueFrom } from 'rxjs';
-import { appointmentStatusLabels } from '../appointments/models/appointment-status-labels';
+import { AppointmentFlag, displayLabels, shownStatus } from '../appointments/models/appointment-review';
 import { appointmentStatusTones } from '../appointments/models/appointment-status-tones';
-import { AppRoute, patientParams } from '../../app.routes.enum';
+import { AppRoute, appointmentParams, patientParams } from '../../app.routes.enum';
 
 const flow = [AppointmentStatus.Booked, AppointmentStatus.CheckedIn, AppointmentStatus.InProgress, AppointmentStatus.Completed].map((status) => ({
   status,
@@ -26,7 +26,8 @@ export class DashboardPage {
   readonly status = AppointmentStatus;
   readonly route = AppRoute;
   readonly patientParams = patientParams;
-  readonly statusLabels = appointmentStatusLabels;
+  readonly statusLabels = displayLabels;
+  readonly shown = shownStatus;
   readonly appointments = signal<AppointmentDto[]>([]);
   readonly requests = signal<BookingRequestDto[]>([]);
   readonly error = signal('');
@@ -46,24 +47,30 @@ export class DashboardPage {
 
   readonly count = (status: AppointmentStatus) => this.appointments().filter((item) => item.status === status).length;
   readonly missed = computed(() => this.count(AppointmentStatus.NoShow) + this.count(AppointmentStatus.Cancelled));
-  readonly next = computed(() => this.appointments().find((item) => item.status === AppointmentStatus.Booked || item.status === AppointmentStatus.CheckedIn) ?? null);
+  readonly next = computed(() => this.appointments().find((item) =>
+    item.status === AppointmentStatus.CheckedIn ||
+    ((item.status === AppointmentStatus.Booked || item.status === AppointmentStatus.Rescheduled) && Date.parse(item.end) > Date.now())
+  ) ?? null);
   readonly columns = computed((): BoardColumn[] => {
     const doctor = this.session.role() === TenantRole.Doctor;
     return flow.map(({ status, tone }) => ({
       key: status,
-      label: this.statusLabels[status],
+      label: status === AppointmentStatus.Booked ? 'Sin ingreso' : this.statusLabels[status],
       tone,
       items: this.appointments()
-        .filter((item) => item.status === status)
-        .map((item) => ({
-          id: item.id,
-          title: item.patient,
-          time: this.timeLabel(item.start),
-          meta: doctor ? item.visitReason || 'Consulta' : item.professional,
-          link: doctor ? AppRoute.Historia : undefined,
-          queryParams: doctor ? patientParams(item.patientId) : undefined,
-          linkLabel: 'Historia',
-        })),
+        .filter((item) => item.status === status || (status === AppointmentStatus.Booked && item.status === AppointmentStatus.Rescheduled))
+        .map((item) => {
+          const review = shownStatus(item) === AppointmentFlag.Review;
+          return {
+            id: item.id,
+            title: item.patient,
+            time: this.timeLabel(item.start),
+            meta: doctor ? item.visitReason || 'Consulta' : item.professional,
+            link: review ? AppRoute.Agenda : doctor ? AppRoute.Historia : undefined,
+            queryParams: review ? appointmentParams(item) : doctor ? patientParams(item.patientId) : undefined,
+            linkLabel: review ? displayLabels[AppointmentFlag.Review] : 'Historia',
+          };
+        }),
     }));
   });
 
@@ -141,11 +148,10 @@ export class DashboardPage {
     try {
       if (role === TenantRole.Patient) {
         const all = await firstValueFrom(this.appointmentsApi.myAppointments());
-        const start = new Date();
-        start.setHours(0, 0, 0, 0);
+        const now = Date.now();
         this.appointments.set(
           all
-            .filter((item) => item.status !== AppointmentStatus.Cancelled && item.status !== AppointmentStatus.NoShow && new Date(item.start) >= start)
+            .filter((item) => (item.status === AppointmentStatus.Booked || item.status === AppointmentStatus.Rescheduled) && Date.parse(item.end) > now)
             .sort((a, b) => a.start.localeCompare(b.start))
             .slice(0, 5),
         );

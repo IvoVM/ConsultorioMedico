@@ -35,6 +35,9 @@
             <p class="desk-meta">{{ place(appointment) }}</p>
             @switch (stage) {
               @case (stages.Arriving) {
+                @if (shown(appointment) === reviewFlag) {
+                  <p class="desk-state">{{ statusLabels[reviewFlag] }}</p>
+                }
                 <p class="desk-meta">{{ coverageLabel(appointment) }}</p>
                 @if (needsCoverage(appointment)) {
                   <div class="desk-ask">
@@ -47,7 +50,9 @@
                 }
                 <div class="desk-actions">
                   <ui-button [loading]="pending() === 'checkin:' + appointment.id" (click)="checkIn(appointment)"><ui-icon name="chair" [size]="18" />Llegó</ui-button>
-                  <ui-button variant="ghost" [loading]="pending() === 'absent:' + appointment.id" (click)="absent(appointment)">No vino</ui-button>
+                  @if (started(appointment)) {
+                    <ui-button variant="ghost" [loading]="pending() === 'absent:' + appointment.id" (click)="absent(appointment)">No vino</ui-button>
+                  }
                   <a class="text-link" [routerLink]="route.Agenda" [queryParams]="appointmentParams(appointment)">Ver en la agenda</a>
                 </div>
               }
@@ -55,9 +60,10 @@
                 <p class="desk-state" [class.is-busy]="appointment.status === status.InProgress">{{ statusLabels[appointment.status] }}</p>
                 <div class="desk-actions">
                   @if (appointment.status === status.CheckedIn) {
-                    <ui-button variant="ghost" [loading]="pending() === 'absent:' + appointment.id" (click)="absent(appointment)">Se fue sin atenderse</ui-button>
+                    <a class="text-link" [routerLink]="route.Agenda" [queryParams]="appointmentParams(appointment)">Revisar ingreso</a>
+                  } @else {
+                    <a class="text-link" [routerLink]="route.Agenda" [queryParams]="appointmentParams(appointment)">Ver en la agenda</a>
                   }
-                  <a class="text-link" [routerLink]="route.Agenda" [queryParams]="appointmentParams(appointment)">Ver en la agenda</a>
                 </div>
               }
               @case (stages.Checkout) {

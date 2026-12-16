@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   AppointmentDto,
   AppointmentStatus,
@@ -19,13 +19,14 @@ import { FechaPipe, SelectOption, UiBadge, UiButton, UiEmpty, UiField, UiModal, 
 import { firstValueFrom } from 'rxjs';
 import { appointmentStatusLabels } from './models/appointment-status-labels';
 import { AppointmentChanges } from './appointment-changes';
-import { RouteParam } from '../../app.routes.enum';
+import { AppointmentFlag, shownStatus } from './models/appointment-review';
+import { AppRoute, appointmentParams, RouteParam } from '../../app.routes.enum';
 
 const pageSize = 10;
 const searchDelay = 300;
 
 @Component({
-  imports: [UiHelp, FormsModule, UiTabs, AppointmentChanges, FechaPipe, UiBadge, UiButton, UiEmpty, UiField, UiModal, UiSelect, UiSkeleton, UiTable],
+  imports: [RouterLink, UiHelp, FormsModule, UiTabs, AppointmentChanges, FechaPipe, UiBadge, UiButton, UiEmpty, UiField, UiModal, UiSelect, UiSkeleton, UiTable],
   templateUrl: './appointment-history.html',
 })
 export class AppointmentHistoryPage {
@@ -36,6 +37,10 @@ export class AppointmentHistoryPage {
   private searchTimer?: ReturnType<typeof setTimeout>;
   private patientTimer?: ReturnType<typeof setTimeout>;
   readonly statusLabels = appointmentStatusLabels;
+  readonly shown = shownStatus;
+  readonly review = AppointmentFlag.Review;
+  readonly appointmentParams = appointmentParams;
+  readonly route = AppRoute;
   // The professional only gets the appointments they attend, so the specialty, professional and patient pickers are front desk's.
   readonly doctor = clinicaSession.role() === TenantRole.Doctor;
   readonly rows = signal<AppointmentDto[]>([]);

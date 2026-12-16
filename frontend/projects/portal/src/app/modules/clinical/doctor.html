@@ -33,7 +33,7 @@
             <tr>
               <td class="whitespace-nowrap tabular-nums">{{ appointment.start | fecha:'hora' }}</td>
               <td data-name="Paciente">{{ appointment.patient }}</td>
-              <td data-name="Estado">{{ statusLabels[appointment.status] }}</td>
+              <td data-name="Estado">{{ statusLabels[shown(appointment)] }}</td>
               <td>
                 @if (canAttend(appointment)) {
                   <ui-button variant="ghost" (click)="pick(appointment)">Atender</ui-button>
@@ -48,7 +48,7 @@
 </div>
 
 @if (visit(); as current) {
-  <form class="mt-10 grid gap-5 border-t border-rule pt-8" (ngSubmit)="save()">
+  <form id="visit-form" class="mt-10 grid gap-5 border-t border-rule pt-8" (ngSubmit)="save()">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 class="font-serif text-2xl tracking-tight">{{ current.patient }}</h2>
