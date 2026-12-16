@@ -3,6 +3,7 @@ export { formatPhone, passwordIssue } from './account';
 export { UiActions } from './ui-actions.component';
 export { UiBadge } from './ui-badge.component';
 export { UiButton } from './ui-button.component';
+export { UiClinic } from './ui-clinic.component';
 export { UiIcon } from './ui-icon.component';
 export { UiSpinner } from './ui-spinner.component';
 export { UiCalendar } from './ui-calendar.component';

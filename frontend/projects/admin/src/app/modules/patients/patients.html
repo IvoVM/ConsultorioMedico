@@ -11,7 +11,7 @@
 @if (error() && !altaOpen()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 
 <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-  <ui-field class="sm:w-[28rem]" label="Buscar">
+  <ui-field class="min-w-0 sm:w-[28rem]" label="Buscar paciente">
     <input
       type="search"
       name="search"
@@ -21,11 +21,11 @@
       (ngModelChange)="onSearch($event)"
     />
   </ui-field>
-  <div class="flex items-center gap-4">
+  <div class="flex flex-wrap items-center gap-4">
     @if (!loading() && total()) {
-      <p class="text-sm tabular-nums text-ink/55">{{ total() }}</p>
+      <p class="text-sm tabular-nums text-muted">{{ total() }} {{ total() === 1 ? 'paciente' : 'pacientes' }}</p>
     }
-    <ui-button (click)="openAlta()">Crear</ui-button>
+    <ui-button (click)="openAlta()">Crear paciente</ui-button>
   </div>
 </div>
 
@@ -48,23 +48,22 @@
         <tr class="record-row" [style.--i]="i < 12 ? i : 12" (click)="openFile(patient.patientId, $event)">
           <td>
             <p class="font-serif text-lg leading-tight">{{ patient.lastName }}, {{ patient.firstName }}</p>
-            <p class="mt-0.5 text-ink/60">
+            <p class="mt-1 text-sm font-normal text-muted">
               DNI {{ patient.documentNumber }}
-              @if (age(patient.birthDate) !== null) { <span class="text-ink/45">— {{ age(patient.birthDate) }} años</span> }
+              @if (age(patient.birthDate) !== null) { <span>— {{ age(patient.birthDate) }} años</span> }
             </p>
-            <p class="mt-0.5 text-ink/60 md:hidden">{{ patient.phone }}</p>
           </td>
           <td data-name="Teléfono" class="hidden md:table-cell">{{ patient.phone }}</td>
           <td data-name="Cobertura">
             {{ patient.healthInsurance || 'Particular' }}
-            @if (patient.memberNumber) { <span class="block text-ink/55">{{ patient.memberNumber }}</span> }
+            @if (patient.memberNumber) { <span class="block text-muted">{{ patient.memberNumber }}</span> }
           </td>
           <td data-name="Emergencia" class="hidden lg:table-cell">
             @if (patient.emergencyContact || patient.emergencyPhone) {
               <span>{{ patient.emergencyContact }}</span>
-              @if (patient.emergencyPhone) { <span class="block text-ink/55">{{ patient.emergencyPhone }}</span> }
+              @if (patient.emergencyPhone) { <span class="block text-muted">{{ patient.emergencyPhone }}</span> }
             } @else {
-              <span class="text-ink/45">Sin contacto</span>
+              <span class="text-muted">Sin contacto</span>
             }
           </td>
           <td class="w-px whitespace-nowrap">
@@ -94,7 +93,7 @@
           <ui-field label="Fecha de nacimiento"><input name="birthDate" type="date" required [max]="today" [(ngModel)]="birthDate" /></ui-field>
           <ui-field label="Teléfono"><input name="phone" type="tel" inputmode="tel" required maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" [(ngModel)]="phone" (blur)="normalizePhone('phone')" /></ui-field>
         </div>
-        <p class="mt-2 text-sm text-ink/55">Entra con el documento. La clave temporal aparece una sola vez, después del alta.</p>
+        <p class="mt-2 text-sm text-muted">Entra con el documento. La clave temporal aparece una sola vez, después del alta.</p>
       </fieldset>
       <fieldset class="record-section">
         <legend>Obra social o prepaga</legend>

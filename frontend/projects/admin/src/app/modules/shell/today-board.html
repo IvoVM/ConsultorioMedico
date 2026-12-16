@@ -1,17 +1,19 @@
 <header class="page-hero">
   <div>
-    <p class="eyebrow">{{ dayLabel }} · Administración</p>
-    <h2>{{ hello }}</h2>
-    <ui-help class="mt-3" title="El día de hoy">
-      <p>El día de hoy en la clínica: por dónde va cada paciente, de la reserva a la sala de espera y la atención, y la agenda de cada profesional. Es lo que mira la recepción para saber a quién llamar y qué falta.</p>
-    </ui-help>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <h2>{{ hello }}</h2>
+      <ui-help title="El día de hoy">
+        <p>El día de hoy en la clínica: por dónde va cada paciente, de la reserva a la sala de espera y la atención, y la agenda de cada profesional. Es lo que mira la recepción para saber a quién llamar y qué falta.</p>
+      </ui-help>
+    </div>
+    <p class="eyebrow"><ui-icon name="calendar_today" [size]="17" /><span>{{ dayLabel }}</span></p>
   </div>
   <nav class="flex flex-wrap gap-2" aria-label="Accesos rápidos">
     @if (isAdmin) {
-      <a routerLink="/pacientes" class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:bg-clinic-wash">
+      <a routerLink="/pacientes" class="secondary-link">
         <ui-icon name="person_search" [size]="18" />Pacientes
       </a>
-      <a routerLink="/agendas" class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:bg-clinic-wash">
+      <a routerLink="/agendas" class="secondary-link">
         <ui-icon name="event_note" [size]="18" />Agendas
       </a>
     }
@@ -22,7 +24,7 @@
 @if (error()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 
 <div class="stat-grid stagger">
-  <ui-stat label="Turnos de hoy" icon="calendar_today" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : count(status.Completed) + ' atendidos'" [tone]="tone.Ok" />
+  <ui-stat label="Turnos de hoy" icon="calendar_today" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : (count(status.Completed) === 1 ? '1 atendido' : count(status.Completed) + ' atendidos')" [tone]="tone.Ok" />
   <ui-stat label="En sala de espera" icon="chair" [value]="loading() ? '–' : count(status.CheckedIn)" [note]="loading() ? '' : 'pacientes'" [tone]="tone.Warn" />
   <ui-stat label="En consulta" icon="stethoscope" [value]="loading() ? '–' : count(status.InProgress)" [note]="loading() ? '' : 'ahora mismo'" />
   <ui-stat label="Ausentes y cancelados" icon="event_busy" [value]="loading() ? '–' : missed()" [note]="loading() ? '' : (missed() ? 'para revisar' : 'ninguno')" [tone]="missed() ? tone.Bad : tone.Ok" />
@@ -32,7 +34,7 @@
   <div class="panel-head">
     <h3 class="panel-title"><ui-icon name="monitor_heart" [size]="20" class="text-leaf" />Flujo de pacientes</h3>
     @if (!loading()) {
-      <span class="text-sm text-ink/55">{{ count(status.CheckedIn) }} esperando · {{ count(status.InProgress) }} en consulta</span>
+      <span class="text-sm text-muted">{{ count(status.CheckedIn) }} esperando · {{ count(status.InProgress) }} en consulta</span>
     }
   </div>
   @if (loading()) {
@@ -48,7 +50,7 @@
   <section class="rise">
     <div class="panel-head">
       <h3 class="panel-title"><ui-icon name="view_agenda" [size]="20" class="text-leaf" />Agenda del día</h3>
-      <span class="text-sm text-ink/55">Hora, paciente, profesional, cobertura y estado</span>
+      <span class="text-sm text-muted">Hora, paciente, profesional, cobertura y estado</span>
     </div>
     <ui-table>
       <table class="cards">
@@ -60,7 +62,7 @@
               <td data-name="Paciente" class="font-semibold">{{ appointment.patient }}</td>
               <td data-name="Profesional">
                 {{ appointment.professional }}
-                <span class="mt-0.5 block text-xs text-ink/55">{{ appointment.insurer ? appointment.insurer + (appointment.memberNumber ? ' · afiliado ' + appointment.memberNumber : '') : 'Particular' }}</span>
+                <span class="mt-0.5 block text-xs text-muted">{{ appointment.insurer ? appointment.insurer + (appointment.memberNumber ? ' · afiliado ' + appointment.memberNumber : '') : 'Particular' }}</span>
               </td>
               <td data-name="Estado"><ui-badge [tone]="statusTone(appointment.status)">{{ statusLabels[appointment.status] }}</ui-badge></td>
               <td class="whitespace-nowrap">@if (isAdmin) { <a class="text-link" [routerLink]="['/pacientes', appointment.patientId]">Ficha</a> }</td>

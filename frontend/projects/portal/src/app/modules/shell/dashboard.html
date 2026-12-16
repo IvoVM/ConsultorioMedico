@@ -1,11 +1,11 @@
 <header class="page-hero">
   <div>
-    <p class="eyebrow">{{ dayLabel }}</p>
     <h2>{{ hello }}</h2>
+    <p class="eyebrow"><ui-icon name="calendar_today" [size]="17" /><span>{{ dayLabel }}</span></p>
   </div>
   @if (session.role() === roles.Secretary || session.role() === roles.TenantAdmin) {
     <div class="flex flex-wrap gap-2">
-      <a [routerLink]="route.Solicitudes" class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:bg-clinic-wash">
+      <a [routerLink]="route.Solicitudes" class="secondary-link">
         <ui-icon name="pending_actions" [size]="18" />Solicitudes
       </a>
       <a [routerLink]="route.DarTurno" class="action-link"><ui-icon name="add" [size]="18" />Dar un turno</a>
@@ -16,22 +16,18 @@
 @if (error()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 
 @if (session.role() === roles.Patient) {
-  <div class="grid gap-4 md:grid-cols-2 stagger">
-    <a [routerLink]="route.Reservar" class="hero-tile group surface surface-lift block overflow-hidden p-6">
-      <span class="tile-glyph"><ui-icon name="event_upcoming" [size]="24" /></span>
-      <h3 class="mt-5 text-xl font-bold tracking-tight">Reservar un turno</h3>
-      <p class="mt-1 max-w-[36ch] text-ink/65">Elegí el especialista y el horario más próximo.</p>
-      <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-clinic">
-        Reservar <ui-icon name="arrow_forward" [size]="18" class="transition-transform duration-300 group-hover:translate-x-1" />
-      </span>
+  <div class="shortcut-grid stagger">
+    <a [routerLink]="route.Reservar" class="surface surface-lift">
+      <ui-icon name="event_upcoming" [size]="32" />
+      <h3>Reservar un turno</h3>
+      <span>Elegí el servicio y el horario que te quede cómodo.</span>
+      <ui-icon name="arrow_forward" [size]="24" />
     </a>
-    <a [routerLink]="route.Historia" class="hero-tile group surface surface-lift block overflow-hidden p-6">
-      <span class="tile-glyph"><ui-icon name="clinical_notes" [size]="24" /></span>
-      <h3 class="mt-5 text-xl font-bold tracking-tight">Historia clínica</h3>
-      <p class="mt-1 max-w-[36ch] text-ink/65">Consultas, diagnósticos y lo que ya te atendieron.</p>
-      <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-clinic">
-        Abrir historia <ui-icon name="arrow_forward" [size]="18" class="transition-transform duration-300 group-hover:translate-x-1" />
-      </span>
+    <a [routerLink]="route.Historia" class="surface surface-lift">
+      <ui-icon name="clinical_notes" [size]="32" />
+      <h3>Historia clínica</h3>
+      <span>Revisá tus consultas y diagnósticos anteriores.</span>
+      <ui-icon name="arrow_forward" [size]="24" />
     </a>
   </div>
   <section class="panel rise mt-6">
@@ -46,13 +42,13 @@
     } @else {
       <ul class="flex flex-col gap-2">
         @for (appointment of appointments(); track appointment.id; let index = $index) {
-          <li class="upcoming rise" [style.animation-delay.ms]="index * 60 + 80">
+          <li class="upcoming rise" [style.animation-delay.ms]="index < 4 ? index * 40 : 160">
             <span class="upcoming-date">
               <ui-icon name="schedule" [size]="18" />
             </span>
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold tabular-nums">{{ whenLabel(appointment.start) }}</p>
-              <p class="truncate text-sm text-ink/60">{{ appointment.professional }}</p>
+            <div class="min-w-0 flex-1 basis-48">
+              <p class="font-semibold tabular-nums">{{ whenLabel(appointment.start) }}</p>
+              <p class="text-sm text-muted">{{ appointment.professional }}</p>
             </div>
             <ui-badge [tone]="appointment.status === status.Completed ? 'ok' : 'muted'">{{ statusLabels[appointment.status] }}</ui-badge>
           </li>
@@ -62,7 +58,7 @@
   </section>
 } @else if (session.role() === roles.Doctor) {
   <div class="stat-grid stagger">
-    <ui-stat label="Pacientes de hoy" icon="groups" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : count(status.Completed) + ' atendidos'" [tone]="tone.Ok" />
+    <ui-stat label="Pacientes de hoy" icon="groups" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : (count(status.Completed) === 1 ? '1 atendido' : count(status.Completed) + ' atendidos')" [tone]="tone.Ok" />
     <ui-stat label="Esperando" icon="chair" [value]="loading() ? '–' : count(status.CheckedIn)" [note]="loading() ? '' : 'en sala'" [tone]="tone.Warn" />
     <ui-stat label="Próximo" icon="schedule" [value]="loading() ? '–' : (next() ? timeLabel(next()!.start) : '—')" [note]="next()?.patient ?? ''" />
   </div>
@@ -101,7 +97,7 @@
   }
 } @else {
   <div class="stat-grid stagger">
-    <ui-stat label="Turnos de hoy" icon="calendar_today" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : count(status.Completed) + ' atendidos'" [tone]="tone.Ok" />
+    <ui-stat label="Turnos de hoy" icon="calendar_today" [value]="loading() ? '–' : appointments().length" [note]="loading() ? '' : (count(status.Completed) === 1 ? '1 atendido' : count(status.Completed) + ' atendidos')" [tone]="tone.Ok" />
     <ui-stat label="En sala de espera" icon="chair" [value]="loading() ? '–' : count(status.CheckedIn)" [note]="loading() ? '' : 'pacientes'" [tone]="tone.Warn" />
     <ui-stat
       label="Solicitudes en línea"
@@ -117,7 +113,7 @@
     <div class="panel-head">
       <h3 class="panel-title"><ui-icon name="calendar_month" [size]="20" class="text-leaf" />Agenda</h3>
       @if (!loading()) {
-        <span class="text-sm text-ink/55">{{ count(status.CheckedIn) }} esperando · {{ count(status.InProgress) }} en consulta</span>
+        <span class="text-sm text-muted">{{ count(status.CheckedIn) }} esperando · {{ count(status.InProgress) }} en consulta</span>
       }
     </div>
     @if (loading()) {

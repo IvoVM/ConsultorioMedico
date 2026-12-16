@@ -10,15 +10,15 @@ import { UiSpinner } from './ui-spinner.component';
     button {
       display: inline-flex;
       width: 100%;
-      min-width: 10.5rem;
-      min-height: 2.6rem;
+      min-width: 0;
+      min-height: 2.75rem;
       cursor: pointer;
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      border-radius: 999px;
+      border-radius: var(--radius-sm);
       padding: 0.5rem 1.15rem;
-      font-size: 0.875rem;
+      font-size: var(--text-sm);
       font-weight: 600;
       line-height: 1.4;
       transition:
@@ -29,19 +29,18 @@ import { UiSpinner } from './ui-spinner.component';
     }
 
     button:hover:not(:disabled) {
-      transform: translateY(-2px);
+      transform: translateY(-1px);
     }
 
     button:active:not(:disabled) {
-      transform: none;
-      scale: 0.98;
+      transform: scale(0.98);
     }
 
     button:disabled {
       cursor: not-allowed;
       transform: none;
       background: var(--color-mist);
-      color: rgb(14 42 34 / 0.4);
+      color: var(--color-muted);
       box-shadow: inset 0 0 0 1px var(--color-rule);
     }
 
@@ -54,18 +53,18 @@ import { UiSpinner } from './ui-spinner.component';
     .btn-primary {
       background: var(--color-clinic);
       color: white;
-      box-shadow: 0 8px 18px -10px rgb(20 99 75 / 0.8);
+      box-shadow: 0 3px 7px #00746924;
     }
 
     .btn-primary:hover:not(:disabled) {
       background: var(--color-clinic-deep);
-      box-shadow: 0 14px 24px -12px rgb(20 99 75 / 0.85);
+      box-shadow: var(--shadow-lift);
     }
 
     .btn-secondary {
       background: white;
-      color: var(--color-ink);
-      box-shadow: inset 0 0 0 1px var(--color-rule);
+      color: var(--color-forest);
+      box-shadow: inset 0 0 0 1px #bccdd4;
     }
 
     .btn-secondary:hover:not(:disabled) {

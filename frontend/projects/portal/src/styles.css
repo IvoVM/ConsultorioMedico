@@ -3,3 +3,47 @@
 @import '../../ui/src/lib/cards.css';
 @source '../../ui/src';
 @import './app/modules/agenda/agenda.css';
+
+/* Accesos a reservas e historia clínica. */
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.shortcut-grid :is(button, a) {
+  display: grid;
+  align-content: start;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem 1rem;
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shortcut-grid :is(strong, h3) { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.025em; }
+.shortcut-grid > * > span { grid-column: 1 / -1; color: var(--color-muted); }
+
+.shortcut-grid ui-icon:first-child {
+  padding: 0.875rem;
+  color: var(--color-clinic);
+  background: var(--color-clinic-wash);
+  border-radius: 1rem;
+  width: fit-content;
+  margin-bottom: 0.75rem;
+}
+
+.shortcut-grid :is(button, a):last-child ui-icon:first-child {
+  color: var(--color-sky);
+  background: var(--color-sky-wash);
+}
+
+.shortcut-grid ui-icon:last-child {
+  grid-area: 1 / 2;
+  color: var(--color-clinic);
+  align-self: center;
+  transition: transform 250ms var(--ease-out-soft);
+}
+
+.shortcut-grid :is(button, a):hover ui-icon:last-child { transform: translateX(5px); }

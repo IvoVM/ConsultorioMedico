@@ -1,12 +1,11 @@
 <section class="ag-window rise" [class.is-dragging]="drag()?.moved">
   <header class="ag-bar">
-    <span class="ag-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-    <h2 class="ag-title">Agenda — {{ title() }}</h2>
+    <h2 class="ag-title"><ui-icon name="calendar_month" [size]="24" />Agenda · {{ title() }}</h2>
     <div class="ag-nav">
       <button type="button" class="ag-arrow" aria-label="Día anterior" (click)="go(-1)"><ui-icon name="chevron_left" /></button>
       <div class="ag-pick">
         <button type="button" class="ag-date" [attr.aria-expanded]="picking()" (click)="togglePicker()">
-          <ui-icon name="calendar_month" [size]="18" />Elegir fecha
+          Elegir fecha
         </button>
         @if (picking()) {
           <div class="ag-popover">
@@ -70,7 +69,7 @@
         <div class="ag-grid" [style.--cols]="columns().length || 1">
           <div class="ag-corner"></div>
           @if (!columns().length) {
-            <div class="ag-head text-ink/50">{{ emptyMessage() }}</div>
+            <div class="ag-head text-muted">{{ emptyMessage() }}</div>
           }
           @for (col of columns(); track col.id) {
             <div class="ag-head">
@@ -82,7 +81,7 @@
               <div class="min-w-0">
                 <p class="truncate font-semibold">{{ col.name }}</p>
                 @if (col.caption) {
-                  <p class="truncate text-xs text-ink/55">{{ col.caption }}</p>
+                  <p class="truncate text-xs text-muted">{{ col.caption }}</p>
                 }
                 @if (col.professional && maxOverbooks() !== null) {
                   @let used = overbooksOf(col.professional.id);
@@ -192,8 +191,8 @@
               <ui-icon name="drag_indicator" [size]="18" class="ag-grip" />
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold">{{ request.name }}</p>
-                <p class="truncate text-xs text-ink/55">{{ request.appointmentType }} · {{ request.professional }}</p>
-                <p class="truncate text-xs text-ink/45">Pidió {{ when(request.start) }}</p>
+                <p class="truncate text-xs text-muted">{{ request.appointmentType }} · {{ request.professional }}</p>
+                <p class="truncate text-xs text-muted">Pidió {{ when(request.start) }}</p>
               </div>
             </div>
           }

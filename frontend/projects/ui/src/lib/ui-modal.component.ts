@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, booleanAttribute, effect, inject, input, output, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, afterRenderEffect, booleanAttribute, inject, input, output, signal } from '@angular/core';
 import { UiIcon } from './ui-icon.component';
 
 @Component({
@@ -8,7 +8,7 @@ import { UiIcon } from './ui-icon.component';
   styleUrl: './ui-modal.component.css',
 })
 export class UiModal implements AfterViewInit, OnDestroy {
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly open = input(false);
   readonly title = input('');
   readonly wide = input(false, { transform: booleanAttribute });
@@ -18,9 +18,14 @@ export class UiModal implements AfterViewInit, OnDestroy {
   private observer?: ResizeObserver;
 
   constructor() {
-    effect(() => {
+    afterRenderEffect((onCleanup) => {
       if (!this.open()) return;
-      queueMicrotask(() => this.measure());
+      const previous = document.activeElement;
+      this.host.nativeElement.querySelector<HTMLElement>('.modal-close')?.focus({ preventScroll: true });
+      this.measure();
+      onCleanup(() => {
+        if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      });
     });
   }
 

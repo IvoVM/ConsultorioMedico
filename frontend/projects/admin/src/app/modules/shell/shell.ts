@@ -34,13 +34,7 @@ export class ShellPage {
         icon: 'calendar_month',
         children: [...this.turnos, { label: 'Agendas', path: '/agendas', icon: 'event_note' }],
       },
-      {
-        label: 'Pacientes',
-        icon: 'group',
-        children: [
-          { label: 'Pacientes', path: '/pacientes', icon: 'person_search' },
-        ],
-      },
+      { label: 'Pacientes', path: '/pacientes', icon: 'group' },
       {
         label: 'Atención',
         icon: 'stethoscope',

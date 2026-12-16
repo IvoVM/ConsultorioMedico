@@ -1,12 +1,11 @@
 <nav class="flex flex-col gap-1" [attr.aria-label]="label()">
-  @for (node of nodes(); track node.label; let index = $index) {
+  @for (node of nodes(); track node.label) {
     @if (node.children?.length) {
       <div>
         <button
           type="button"
           class="nav-item"
-          [style.--i]="index"
-          [class.text-white]="isOpen(node) || containsCurrent(node)"
+          [class.text-clinic]="containsCurrent(node)"
           [class.font-semibold]="containsCurrent(node)"
           [attr.aria-expanded]="isOpen(node)"
           (click)="toggle(node)"
@@ -17,13 +16,13 @@
         </button>
         @if (isOpen(node)) {
           <div class="group-body">
-            <div class="ml-[1.35rem] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-white/10 py-1 pl-2">
-              @for (child of node.children; track child.path; let childIndex = $index) {
+            <div class="ml-[1.35rem] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-rule py-1 pr-1 pl-2">
+              @for (child of node.children; track child.path) {
                 <a
                   class="nav-link"
-                  [style.--i]="childIndex"
                   [routerLink]="child.path"
                   routerLinkActive="is-current"
+                  ariaCurrentWhenActive="page"
                   [routerLinkActiveOptions]="{ exact: !!child.exact }"
                 >
                   {{ child.label }}
@@ -36,9 +35,9 @@
     } @else if (node.path) {
       <a
         class="nav-item"
-        [style.--i]="index"
         [routerLink]="node.path"
         routerLinkActive="is-current"
+        ariaCurrentWhenActive="page"
         [routerLinkActiveOptions]="{ exact: !!node.exact }"
       >
         <span class="nav-glyph"><ui-icon [name]="node.icon ?? 'circle'" [size]="20" /></span>

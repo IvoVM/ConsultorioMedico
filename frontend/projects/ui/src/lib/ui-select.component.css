@@ -14,19 +14,19 @@
 .trigger {
   display: flex;
   width: 100%;
-  min-height: 2.65rem;
+  min-height: 2.925rem;
   cursor: pointer;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
   box-shadow: 0 1px 2px rgb(14 42 34 / 0.04);
   transition: border-color 0.2s ease, box-shadow 0.25s ease;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--control-border);
   background: white;
   padding: 0.5rem 0.9rem;
   color: var(--color-ink);
-  font-size: 0.875rem;
+  font-size: 1rem;
   text-align: left;
 }
 
@@ -46,7 +46,7 @@
 }
 
 .trigger.is-empty {
-  color: rgb(14 42 34 / 0.55);
+  color: var(--color-muted);
 }
 
 .trigger:disabled {
@@ -87,7 +87,7 @@
 
 .menu li {
   display: flex;
-  min-height: 2.4rem;
+  min-height: 2.75rem;
   cursor: pointer;
   align-items: center;
   justify-content: space-between;
@@ -95,7 +95,7 @@
   border-radius: 0.6rem;
   padding: 0.4rem 0.7rem;
   color: var(--color-ink);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .menu li.is-active {
@@ -109,11 +109,11 @@
 
 .hint {
   cursor: default;
-  color: rgb(14 42 34 / 0.55);
+  color: var(--color-muted);
 }
 
 .trigger:hover:not(:disabled) {
-  border-color: #c9d8d0;
+  border-color: var(--color-clinic);
 }
 
 @keyframes menu-in {

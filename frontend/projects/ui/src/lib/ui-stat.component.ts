@@ -1,17 +1,17 @@
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { UiIcon } from './ui-icon.component';
 import { UiTone } from './ui-board.component';
 
 @Component({
   selector: 'ui-stat',
   imports: [UiIcon],
-  host: { class: 'ui-stat surface surface-lift' },
+  host: { class: 'ui-stat surface', '[attr.data-tone]': 'tone()' },
   template: `
-    <div class="flex items-center gap-2.5 text-sm font-medium text-ink/65">
-      <span class="glyph"><ui-icon [name]="icon()" [size]="18" /></span>
-      <span class="truncate">{{ label() }}</span>
+    <div class="flex items-center gap-2.5 text-sm font-semibold text-ink">
+      <span class="glyph"><ui-icon [name]="icon()" [size]="22" /></span>
+      <span>{{ label() }}</span>
     </div>
-    <div class="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
       <span class="value tabular-nums">{{ shown() }}{{ suffix() }}</span>
       @if (note()) {
         <span class="chip" [class.is-ok]="tone() === tones.Ok" [class.is-warn]="tone() === tones.Warn" [class.is-bad]="tone() === tones.Bad">{{ note() }}</span>
@@ -20,27 +20,37 @@ import { UiTone } from './ui-board.component';
   `,
   styles: `
     :host {
-      display: block;
-      padding: 1.1rem 1.25rem 1.2rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      padding: clamp(0.8rem, 1.45vw, 1.375rem);
+      overflow-wrap: anywhere;
+      --accent: var(--color-sky);
+      --tint: var(--color-sky-wash);
     }
+
+    :host([data-tone='ok']) { --accent: var(--color-clinic); --tint: var(--color-clinic-wash); }
+    :host([data-tone='warn']) { --accent: var(--color-ochre); --tint: var(--color-ochre-wash); }
+    :host([data-tone='bad']) { --accent: var(--color-pulse); --tint: var(--color-pulse-wash); }
 
     .glyph {
       display: grid;
-      width: 2rem;
-      height: 2rem;
+      flex: none;
+      width: 2.5rem;
+      height: 2.5rem;
       place-items: center;
-      border-radius: 0.65rem;
-      background: var(--color-clinic-wash);
-      color: var(--color-clinic);
-      transition: transform 0.35s cubic-bezier(0.16, 0.84, 0.32, 1);
+      border-radius: 0.75rem;
+      background: var(--tint);
+      color: var(--accent);
     }
 
-    :host(:hover) .glyph {
-      transform: rotate(-8deg) scale(1.08);
+    @media (max-width: 540px) {
+      :host > div:first-child { flex-direction: column; align-items: start; }
     }
 
     .value {
-      font-size: 2rem;
+      font-size: clamp(1.65rem, 2.35vw, 2.35rem);
       font-weight: 750;
       line-height: 1;
       letter-spacing: -0.04em;
@@ -55,35 +65,10 @@ export class UiStat {
   readonly note = input('');
   readonly tone = input<UiTone>(UiTone.Muted);
   readonly tones = UiTone;
-  readonly shown = signal<string>('0');
-  private frame = 0;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.frame));
-    effect(() => {
-      const value = this.value();
-      cancelAnimationFrame(this.frame);
-      if (typeof value !== 'number' || !Number.isFinite(value)) {
-        this.shown.set(String(value));
-        return;
-      }
-      const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const digits = Number.isInteger(value) ? 0 : 1;
-      // Same separators as the rest of the screen: 1.234 and 93,6, not 1234 and 93.6.
-      const format = new Intl.NumberFormat('es-AR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-      if (reduce || value === 0) {
-        this.shown.set(format.format(value));
-        return;
-      }
-      const start = performance.now();
-      const duration = 900;
-      const step = (now: number) => {
-        const progress = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        this.shown.set(format.format(value * eased));
-        if (progress < 1) this.frame = requestAnimationFrame(step);
-      };
-      this.frame = requestAnimationFrame(step);
-    });
-  }
+  readonly shown = computed(() => {
+    const value = this.value();
+    if (typeof value !== 'number' || !Number.isFinite(value)) return String(value);
+    const digits = Number.isInteger(value) ? 0 : 1;
+    return value.toLocaleString('es-AR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  });
 }

@@ -35,13 +35,7 @@ export class ShellPage {
           { label: 'Cancelados', path: AppRoute.TurnosCancelados, icon: 'event_busy' },
         ],
       });
-      nodes.push({
-        label: 'Mi salud',
-        icon: 'favorite',
-        children: [
-          { label: 'Historia', path: AppRoute.Historia, icon: 'clinical_notes' },
-        ],
-      });
+      nodes.push({ label: 'Historia clínica', path: AppRoute.Historia, icon: 'clinical_notes' });
       nodes.push({ label: 'Mis comprobantes', path: AppRoute.MisComprobantes, icon: 'receipt_long' });
       // The profile holds the patient's own details, not their health, so it gets its own entry.
       nodes.push({ label: 'Mi perfil', path: AppRoute.Perfil, icon: 'person' });

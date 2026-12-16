@@ -1,0 +1,50 @@
+<svg viewBox="0 0 520 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle class="sun" cx="374" cy="89" r="65" fill="#ffcd7d" />
+  <g class="clouds" fill="#fff" opacity=".88">
+    <path d="M38 86a22 22 0 0 1 25-17 33 33 0 0 1 63-2 20 20 0 0 1 23 19z" />
+    <path d="M382 73a15 15 0 0 1 18-13 23 23 0 0 1 43 3 12 12 0 0 1 14 10z" />
+  </g>
+  <path d="M160 34q9-1 15 8 4-11 14-12m7 21q6-1 10 5 3-7 9-8" stroke="#45888a" stroke-width="3" stroke-linecap="round" />
+  <path d="M0 239Q80 79 217 167T520 146v134H0z" fill="#acdeda" />
+  <path d="M0 175q119 4 210 62 153-96 310-41v84H0z" fill="#79c8b3" />
+  <path d="M0 260q185-42 520-12v32H0z" fill="#53b39d" />
+  <!-- Alas y ventanales -->
+  <path fill="#e5f6f5" d="M99 131h299v123H99z" />
+  <path fill="#b6dede" d="M398 131h32v123h-32zM99 131h299v11H99z" />
+  <path fill="#165364" d="M92 125h345v10H92z" />
+  @for (x of [115, 146, 177, 320, 351, 382]; track x) {
+    @for (y of [155, 202]; track y) {
+      <g [attr.transform]="'translate(' + x + ' ' + y + ')'">
+        <rect width="20" height="33" rx="2" fill="#34889a" />
+        <path d="M0 0h20v5H0z" fill="#1d6379" />
+        <path d="M0 21 16 5h4v6L0 31z" fill="#74bed0" />
+      </g>
+    }
+  }
+  <!-- Entrada -->
+  <path fill="#b6dede" d="M284 68h34v186h-34z" />
+  <path fill="#fff" d="M186 68h110v186H186z" />
+  <path fill="#d9edee" d="M186 68h110v11H186z" />
+  <rect x="179" y="59" width="146" height="12" rx="3" fill="#165364" />
+  <circle cx="241" cy="117" r="30" fill="#d8f5ee" />
+  <path d="M241 98v38m-19-19h38" stroke="#008273" stroke-width="13" />
+  <path fill="#196379" d="M207 181h68v73h-68z" />
+  <path fill="#91d5df" d="M213 189h25v65h-25zm31 0h25v65h-25z" />
+  <path d="m213 216 25-25v15l-25 25zm31 0 25-25v15l-25 25z" fill="#c6edf1" />
+  <path fill="#b6dede" d="M186 176h110v13H186z" />
+  <path fill="#137365" d="M163 169h156v11H163z" />
+  <path fill="#24a58c" d="M182 155h118l19 14H163z" />
+  <path d="M175 180v74m132-74v74" stroke="#165364" stroke-width="6" />
+  <path d="M148 254h189" stroke="#165364" stroke-width="5" stroke-linecap="round" />
+  <path d="M204 257h74l39 23H164z" fill="#f9e9cf" />
+  <!-- Jardín -->
+  @for (tree of ['translate(66 254)', 'translate(453 254) scale(.9)', 'translate(129 254) scale(.55)']; track tree) {
+    <g [attr.transform]="tree">
+      <path d="M0-150c-36 0-60 116 0 116s36-116 0-116" fill="#239c83" />
+      <path d="M0-150v116c60 0 36-116 0-116" fill="#15846f" />
+      <path d="M0-109V0m0-79-16-14M0-59l17-18" stroke="#104f50" stroke-width="4" stroke-linecap="round" />
+    </g>
+  }
+  <path d="M0 269a32 32 0 0 1 59-23 23 23 0 0 1 44 5 17 17 0 0 1 30 18zm360 0a26 26 0 0 1 44-25 20 20 0 0 1 40 4 41 41 0 0 1 76 21z" fill="#11695f" />
+  <path d="M23 268q0-34-21-51 26 4 32 38 8-29 29-35-15 19-19 48zm439 1q-4-34-24-47 24 2 34 30 3-37 26-59-10 31-12 57 14-18 34-19-21 14-25 38z" fill="#084951" />
+</svg>

@@ -22,19 +22,19 @@ export type NavNode = {
 @Component({
   selector: 'ui-nav',
   imports: [RouterLink, RouterLinkActive, UiIcon],
-  host: { class: 'nav-scroll block min-h-0' },
+  host: { class: 'nav-scroll block min-h-0 p-1' },
   templateUrl: './ui-nav.component.html',
   styles: `
     :host {
       overflow-y: auto;
       scrollbar-width: thin;
-      scrollbar-color: rgb(143 208 180 / 0.5) transparent;
+      scrollbar-color: var(--control-border) transparent;
     }
 
     .group-body {
       display: grid;
       grid-template-rows: 1fr;
-      animation: group-open 0.35s cubic-bezier(0.16, 0.84, 0.32, 1) both;
+      animation: group-open 240ms var(--ease-out-soft);
     }
 
     @keyframes group-open {
@@ -58,11 +58,11 @@ export type NavNode = {
 
     :host::-webkit-scrollbar-thumb {
       border-radius: 999px;
-      background: rgb(143 208 180 / 0.45);
+      background: var(--control-border);
     }
 
     :host::-webkit-scrollbar-thumb:hover {
-      background: rgb(143 208 180 / 0.8);
+      background: var(--control-border);
     }
 
     :host::-webkit-scrollbar-button {

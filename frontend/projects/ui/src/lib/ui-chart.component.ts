@@ -89,7 +89,7 @@ type Line = { color: string; line: string; area: string; dots: { x: number; y: n
     .swatch { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 0.2rem; flex: none; }
     .swatch.is-line { height: 0.2rem; border-radius: 1rem; }
     .grid { stroke: var(--color-rule); stroke-width: 1; }
-    .tick { fill: rgb(14 42 34 / 0.5); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .tick { fill: var(--color-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
     .hover-band { fill: var(--color-mist); }
     .hit { fill: transparent; cursor: crosshair; }
     .dot { stroke: white; stroke-width: 2; }

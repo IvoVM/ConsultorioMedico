@@ -1,15 +1,17 @@
 <main class="auth-split">
   <section class="auth-intro">
     <a [routerLink]="route.Reservar" class="auth-brand"><span class="brand-badge"><img src="logo.svg" alt="" /></span>{{ clinicName() }}</a>
-    <h1 class="auth-title">Ingresar</h1>
+    <h1 class="auth-title">Tu consultorio en línea</h1>
     <div class="auth-copy">
-      <p>Entrá con tu documento. Si sos paciente, ves tus turnos y tu historia clínica. Si trabajás en el consultorio, vas directo a tu día.</p>
-      <p>Para pedir un turno no hace falta cuenta: <a [routerLink]="route.Reservar" class="text-link">reservá desde acá</a>.</p>
+      <p>Consultá tus turnos y tu historia clínica. Si sos parte del equipo, ingresá para ver tu agenda.</p>
+      <a [routerLink]="route.Reservar" class="text-link">Reservar un turno sin cuenta</a>
     </div>
+    <ui-clinic />
   </section>
   <section class="auth-side">
     @if (choosing()) {
       <div class="auth-card">
+        <h2>Elegí tu cuenta</h2>
         <p class="text-sm leading-relaxed text-ink/75" role="status">{{ error() }}</p>
         <ui-button [loading]="loading() && chosen() === account.Staff" [disabled]="loading()" (click)="submit(account.Staff)">Equipo del consultorio</ui-button>
         <ui-button variant="outlined" [loading]="loading() && chosen() === account.Patient" [disabled]="loading()" (click)="submit(account.Patient)">Paciente</ui-button>
@@ -17,11 +19,12 @@
       </div>
     } @else {
       <form class="auth-card" (ngSubmit)="submit()">
+        <h2>Iniciar sesión</h2>
         <ui-field label="Documento"><input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" /></ui-field>
         <ui-field label="Contraseña"><ui-password><input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" /></ui-password></ui-field>
         @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
         <ui-button type="submit" [loading]="loading()">Entrar</ui-button>
-        <p class="text-sm text-ink/70">¿No tenés cuenta? <a [routerLink]="route.Registro" [queryParams]="registerQuery()" class="text-link">Creala</a></p>
+        <p class="text-sm text-ink/70">¿No tenés cuenta? <a [routerLink]="route.Registro" [queryParams]="registerQuery()" class="text-link">Crear cuenta</a></p>
       </form>
     }
   </section>

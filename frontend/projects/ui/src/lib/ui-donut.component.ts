@@ -19,7 +19,7 @@ const percent = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
             [attr.stroke]="arc.color"
             [attr.stroke-dasharray]="arc.dash"
             [attr.stroke-dashoffset]="arc.offset"
-            [attr.opacity]="active() === null || active() === $index ? 1 : 0.35"
+            [attr.opacity]="active() === null || active() === $index ? 1 : 0.65"
             transform="rotate(-90 50 50)"
             (mouseenter)="active.set($index)"
           />
@@ -29,7 +29,7 @@ const percent = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
       </svg>
       <ul class="legend">
         @for (arc of arcs(); track arc.label) {
-          <li [class.is-dim]="active() !== null && active() !== $index" (mouseenter)="active.set($index)" (mouseleave)="active.set(null)">
+          <li [class.is-highlighted]="active() === $index" (mouseenter)="active.set($index)" (mouseleave)="active.set(null)">
             <span class="swatch" [style.background]="arc.color"></span>
             <span class="name">{{ arc.label }}</span>
             <span class="value">{{ format()(arc.value) }}</span>
@@ -41,19 +41,19 @@ const percent = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
   `,
   styles: `
     :host { display: block; min-width: 0; }
-    .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+    .wrap { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.25rem; }
     svg { width: 9.5rem; height: 9.5rem; flex: none; }
     .track { fill: none; stroke: var(--color-mist); stroke-width: 13; }
     circle { transition: opacity 0.2s ease; cursor: default; }
     .total { font-weight: 750; fill: var(--color-ink); letter-spacing: -0.03em; }
-    .caption { font-size: 7px; fill: rgb(14 42 34 / 0.55); }
-    .legend { display: grid; flex: 1 1 10rem; gap: 0.5rem; min-width: 0; font-size: 0.875rem; }
-    .legend li { display: flex; align-items: center; gap: 0.5rem; transition: opacity 0.2s ease; }
-    .legend li.is-dim { opacity: 0.45; }
+    .caption { font-size: 7px; fill: var(--color-muted); }
+    .legend { display: grid; flex: 1 1 15rem; gap: 0.5rem; min-width: 0; font-size: 0.875rem; }
+    .legend li { display: flex; align-items: center; gap: 0.5rem; transition: background-color 180ms; border-radius: 0.25rem; }
+    .legend li.is-highlighted { background: var(--color-mist); }
     .swatch { width: 0.7rem; height: 0.7rem; flex: none; border-radius: 0.2rem; }
-    .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name { min-width: 0; overflow-wrap: anywhere; }
     .value { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .share { width: 3.2rem; text-align: right; font-size: 0.8125rem; color: rgb(14 42 34 / 0.55); font-variant-numeric: tabular-nums; }
+    .share { min-width: 3.5rem; text-align: right; font-size: 0.8125rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
   `,
 })
 export class UiDonut {

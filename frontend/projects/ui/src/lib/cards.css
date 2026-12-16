@@ -4,7 +4,7 @@ table.cards {
   border-collapse: separate;
   border-spacing: 0;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 @media (min-width: 1024px) {
@@ -13,7 +13,7 @@ table.cards {
   }
 
   table.cards tbody tr:hover {
-    background: #f6faf8;
+    background: var(--color-clinic-wash);
   }
 }
 
@@ -84,7 +84,7 @@ table.cards {
     font-family: var(--font-sans);
     font-size: 0.8125rem;
     font-weight: 600;
-    color: rgb(14 42 34 / 0.55);
+    color: var(--color-muted);
   }
 
   table.cards td:not([data-name]):not(:first-child) {
@@ -129,9 +129,9 @@ table.cards {
   table.cards ui-actions .actions-panel > ui-button button {
     width: 100%;
     min-width: 10.5rem;
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     justify-content: center;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     text-align: center;
   }
 

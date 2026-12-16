@@ -2,11 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, ClinicService, LoginAccount, clinicaSession, errorMessage } from 'sdk';
-import { UiButton, UiField, UiPassword } from 'ui';
+import { UiButton, UiClinic, UiField, UiPassword } from 'ui';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  imports: [FormsModule, UiButton, UiField, UiPassword],
+  imports: [FormsModule, UiButton, UiClinic, UiField, UiPassword],
   templateUrl: './login.html',
 })
 export class LoginPage {

@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgb(14 42 34 / 0.4);
+  background: rgb(13 40 53 / 0.42);
   backdrop-filter: blur(3px);
 }
 
@@ -58,8 +58,8 @@
 
 .modal-close {
   display: grid;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.75rem;
+  height: 2.75rem;
   flex-shrink: 0;
   place-items: center;
   border-radius: 999px;
@@ -71,7 +71,7 @@
 
 .modal-close:hover {
   background: var(--color-clinic-wash);
-  transform: rotate(90deg);
+  transform: scale(1.04);
 }
 
 .modal-body {

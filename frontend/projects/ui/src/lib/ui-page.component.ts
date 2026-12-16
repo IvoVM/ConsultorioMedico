@@ -1,4 +1,5 @@
-import { Component, HostListener, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, input, output, signal, viewChild } from '@angular/core';
+import { MediaWatcherService } from './media-watcher.service';
 import { UiAvatar } from './ui-avatar.component';
 import { UiIcon } from './ui-icon.component';
 
@@ -17,13 +18,24 @@ export class UiPage {
   readonly logout = output<void>();
   readonly menuOpen = signal(false);
 
+  readonly mobile = inject(MediaWatcherService).mobile;
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly sidebar = viewChild<ElementRef<HTMLElement>>('sidebar');
+
+  openMenu() {
+    this.menuOpen.set(true);
+    requestAnimationFrame(() => this.sidebar()?.nativeElement.querySelector('button')?.focus());
+  }
+
   @HostListener('document:keydown.escape')
   closeMenu() {
+    if (!this.menuOpen()) return;
     this.menuOpen.set(false);
+    requestAnimationFrame(() => this.trigger()?.nativeElement.focus());
   }
 
   onSidebarClick(event: Event) {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('a')) this.menuOpen.set(false);
+    if (target?.closest('a')) this.closeMenu();
   }
 }

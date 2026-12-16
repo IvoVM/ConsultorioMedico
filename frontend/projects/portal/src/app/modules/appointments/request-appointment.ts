@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -18,7 +18,7 @@ import {
   clinicaSession,
   errorMessage,
 } from 'sdk';
-import { UiButton, UiConsent, UiEmpty, UiField, UiModal, UiSkeleton, formatFecha, formatPhone } from 'ui';
+import { UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiModal, UiMonth, UiSkeleton, formatFecha, formatPhone } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { Coverage, Intent, Offer, Step } from './request-appointment.enums';
 import { AppRoute, RouteParam, routePath } from '../../app.routes.enum';
@@ -27,7 +27,7 @@ import { DeskPatient } from './desk-booking';
 
 
 @Component({
-  imports: [FormsModule, RouterLink, UiButton, UiConsent, UiEmpty, UiField, UiModal, UiSkeleton],
+  imports: [FormsModule, RouterLink, UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiModal, UiMonth, UiSkeleton],
   templateUrl: './request-appointment.html',
   styleUrl: './request-appointment.css',
 })
@@ -117,28 +117,24 @@ export class RequestAppointmentPage {
   });
   readonly stepIndex = computed(() => this.steps().indexOf(this.step()));
   readonly furthestIndex = computed(() => this.steps().indexOf(this.furthest()));
-  readonly monthTitle = computed(() => {
-    const label = new Date(this.year(), this.month() - 1, 1).toLocaleDateString('es-AR', { month: 'long' });
-    return `${label.charAt(0).toUpperCase()}${label.slice(1)} ${this.year()}`;
-  });
-  readonly cells = computed(() => {
-    const first = new Date(this.year(), this.month() - 1, 1);
-    const lead = (first.getDay() + 6) % 7;
-    const count = new Date(this.year(), this.month(), 0).getDate();
-    const open = new Set(this.openDays().map((day) => day.slice(0, 10)));
-    const cells: Array<{ iso: string; day: number; open: boolean } | null> = Array.from({ length: lead }, () => null);
-    for (let day = 1; day <= count; day++) {
-      const iso = `${this.year()}-${String(this.month()).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      cells.push({ iso, day, open: open.has(iso) });
-    }
-    return cells;
-  });
-  readonly canGoBackMonth = computed(() => {
-    const today = new Date();
-    return this.year() > today.getFullYear() || (this.year() === today.getFullYear() && this.month() > today.getMonth() + 1);
-  });
+
+  private readonly stepTitle = viewChild<ElementRef<HTMLElement>>('stepTitle');
+  private readonly stepError = viewChild<ElementRef<HTMLElement>>('stepError');
 
   constructor() {
+    afterRenderEffect(() => {
+      // Al cambiar de paso, el título puede quedar por encima de la parte visible del formulario.
+      const heading = this.stepTitle()?.nativeElement;
+      if (!heading) return;
+      heading.focus({ preventScroll: true });
+      const { top, bottom } = heading.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight) {
+        heading.scrollIntoView({ block: 'start' });
+      }
+    });
+    afterRenderEffect(() => {
+      this.stepError()?.nativeElement.scrollIntoView({ block: 'nearest' });
+    });
     this.clinic.privacyNotice().subscribe({ next: (notice) => this.notice.set(notice) });
     void this.start();
   }
@@ -164,7 +160,7 @@ export class RequestAppointmentPage {
       case Step.Data: return 'Tus datos';
       case Step.Coverage: return '¿Tenés obra social?';
       case Step.Review: return this.forDesk() ? 'Revisá el turno' : 'Revisá la solicitud';
-      default: return 'Listo';
+      default: return this.forDesk() ? 'Turno confirmado' : 'Solicitud enviada';
     }
   }
 
@@ -173,7 +169,7 @@ export class RequestAppointmentPage {
       case Step.Specialty: return this.intent() === Intent.Estudio
         ? 'Es una práctica. Después podés tomar el turno más próximo o elegir el día.'
         : 'Es para ver a un profesional. Después podés tomar el turno más próximo o elegir el día.';
-      case Step.Day: return 'Solo aparecen los días con un horario libre.';
+      case Step.Day: return 'Los días con borde verde tienen horarios disponibles.';
       case Step.Time: return `${this.specialtyName()}. Elegí un horario.`;
       case Step.Data: return 'Nombre, apellido, documento y teléfono. Con el documento vas a poder ver esta solicitud.';
       case Step.Coverage: return this.insurers().length ? 'Si no tenés, el turno queda como particular.' : 'Este profesional atiende como particular.';

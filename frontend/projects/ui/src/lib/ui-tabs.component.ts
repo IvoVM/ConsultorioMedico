@@ -39,13 +39,14 @@ export type TabItem = {
     :host {
       display: block;
       max-width: 100%;
-      overflow-x: auto;
+      padding: 2px;
     }
 
     .tabs {
       display: inline-flex;
+      flex-wrap: wrap;
       gap: 0.25rem;
-      border-radius: 999px;
+      border-radius: 0.875rem;
       background: white;
       padding: 0.3rem;
       box-shadow: var(--shadow-card);
@@ -56,12 +57,13 @@ export type TabItem = {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      border-radius: 999px;
+      border-radius: var(--radius-sm);
+      min-height: 2.75rem;
       padding: 0.5rem 1rem;
-      font-size: 0.875rem;
+      font-size: var(--text-sm);
       font-weight: 600;
-      white-space: nowrap;
-      color: rgb(14 42 34 / 0.6);
+      text-align: left;
+      color: var(--color-muted);
       cursor: pointer;
       transition: background-color 0.3s cubic-bezier(0.16, 0.84, 0.32, 1), color 0.2s ease, transform 0.25s ease;
     }
@@ -72,10 +74,10 @@ export type TabItem = {
     }
 
     .tab.is-active {
-      background: var(--color-forest);
+      background: var(--color-clinic);
       color: white;
       box-shadow: 0 8px 18px -10px rgb(15 59 47 / 0.8);
-      animation: tab-in 0.35s cubic-bezier(0.16, 0.84, 0.32, 1);
+      animation: tab-in 260ms var(--ease-out-soft);
     }
 
     .count {
@@ -104,7 +106,7 @@ export type TabItem = {
     }
 
     @keyframes tab-in {
-      from { transform: scale(0.94); }
+      from { transform: scale(0.975); }
       to { transform: none; }
     }
   `,
