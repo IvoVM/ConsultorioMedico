@@ -19,7 +19,7 @@
     </div>
     @if (userName()) {
       <div class="flex items-center gap-2 border-t border-rule p-4">
-        <ui-avatar [name]="userName()" size="2.4rem" />
+        <ui-avatar [photo]="userPhoto()" [name]="userName()" size="2.4rem" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-semibold">{{ userName() }}</p>
           @if (userRole()) {

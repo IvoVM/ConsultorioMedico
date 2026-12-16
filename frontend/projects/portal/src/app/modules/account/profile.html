@@ -1,16 +1,47 @@
-<header class="mb-6 max-w-prose">
-  <h2 class="font-serif text-2xl tracking-tight">Tu perfil</h2>
-  <p class="mt-2 text-ink/75">Nombre, apellido y teléfono. El documento identifica tu ficha y no se cambia.</p>
+<header class="mb-6">
+  <h2 class="text-2xl font-bold tracking-tight">Mi perfil</h2>
+  <p class="mt-1 text-muted">Actualizá tu foto y tus datos de contacto.</p>
 </header>
 @if (loading()) {
   <ui-skeleton [framed]="false" [count]="3" height="4rem" label="Cargando perfil" />
+} @else if (!ready()) {
+  <p role="alert" class="mb-3 text-pulse">{{ error() }}</p>
+  <ui-button (click)="load()">Reintentar</ui-button>
 } @else {
-  <form class="flex max-w-md flex-col gap-5" (ngSubmit)="save()">
-    <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" autocomplete="given-name" required /></ui-field>
-    <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" autocomplete="family-name" required /></ui-field>
-    <ui-field label="Documento"><input name="documentNumber" [value]="documentNumber" disabled /></ui-field>
-    <ui-field label="Teléfono"><input name="phone" type="tel" inputmode="tel" [(ngModel)]="phone" (blur)="normalizePhone()" required maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" /></ui-field>
-    @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
-    <ui-button type="submit" [loading]="saving()">Guardar</ui-button>
+  <form #form="ngForm" class="surface rise max-w-3xl overflow-hidden" (ngSubmit)="save()">
+    <section class="flex flex-wrap items-center gap-5 border-b border-rule bg-clinic-wash/50 p-5 sm:p-7">
+      <ui-avatar [name]="firstName + ' ' + lastName" [photo]="photo()" size="6.5rem" style="font-size: 2rem; box-shadow: 0 0 0 4px white, 0 4px 16px #15383b1c" />
+      <div class="flex-1 basis-64">
+        <h3 class="font-semibold">Foto de perfil</h3>
+        <p class="mt-1 text-sm text-muted">JPG, PNG o WebP de hasta 10 MB. Se recorta al centro.</p>
+        <input hidden #file type="file" accept="image/jpeg,image/png,image/webp" (change)="choosePhoto(file)" />
+        <div class="mt-3 flex flex-wrap gap-2">
+          <ui-button variant="outlined" [loading]="processing()" [disabled]="saving()" (click)="file.click()">
+            <ui-icon name="add_a_photo" [size]="19" />{{ photo() ? 'Cambiar foto' : 'Subir foto' }}
+          </ui-button>
+          @if (photo()) {
+            <ui-button variant="ghost" [disabled]="processing() || saving()" (click)="photo.set(null); error.set('')">Quitar foto</ui-button>
+          }
+        </div>
+      </div>
+    </section>
+    <fieldset class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7" [disabled]="saving()">
+      <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" autocomplete="given-name" maxlength="80" required /></ui-field>
+      <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" autocomplete="family-name" maxlength="80" required /></ui-field>
+      <ui-field label="Documento"><input name="documentNumber" [value]="documentNumber" readonly class="bg-mist! text-muted!" /></ui-field>
+      <ui-field [label]="patient ? 'Teléfono' : 'Teléfono (opcional)'">
+        <input name="phone" type="tel" inputmode="tel" [(ngModel)]="phone" (blur)="normalizePhone()" [required]="patient" maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" />
+      </ui-field>
+    </fieldset>
+    @if (error()) { <p class="px-5 pb-4 text-pulse sm:px-7" role="alert">{{ error() }}</p> }
+    <footer class="flex flex-wrap items-center justify-end gap-3 border-t border-rule px-5 py-4 sm:px-7">
+      @if (photo() !== profile.photo()) {
+        <span role="status" class="mr-auto text-sm text-muted">Foto sin guardar</span>
+        <ui-button variant="ghost" [disabled]="saving() || processing()" (click)="photo.set(profile.photo())">Deshacer</ui-button>
+      }
+      <ui-button type="submit" [disabled]="processing() || !!form.invalid" [loading]="saving()">
+        <ui-icon name="check" [size]="19" />Guardar cambios
+      </ui-button>
+    </footer>
   </form>
 }

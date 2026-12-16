@@ -1,16 +1,22 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService, PatientProfileDto, clinicaSession, errorMessage } from 'sdk';
-import { ToastService, UiButton, UiField, UiSkeleton, formatPhone } from 'ui';
+import { AuthService, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
+import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiSkeleton, formatPhone } from 'ui';
+import { OwnProfile } from './own-profile';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  imports: [FormsModule, UiButton, UiField, UiSkeleton],
+  imports: [FormsModule, UiAvatar, UiIcon, UiButton, UiField, UiSkeleton],
   templateUrl: './profile.html',
 })
 export class ProfilePage {
   private readonly auth = inject(AuthService);
   private readonly toasts = inject(ToastService);
+  readonly profile = inject(OwnProfile);
+  readonly patient = clinicaSession.role() === TenantRole.Patient;
+  readonly photo = signal<string | null>(null);
+  readonly processing = signal(false);
+  readonly ready = signal(false);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -23,12 +29,46 @@ export class ProfilePage {
     void this.load();
   }
 
+  async choosePhoto(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.processing() || this.saving()) return;
+    this.error.set('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      this.error.set('Elegí un JPG, PNG o WebP de hasta 10 MB.');
+      return;
+    }
+
+    this.processing.set(true);
+    try {
+      const image = await createImageBitmap(file);
+      try {
+        const side = Math.min(image.width, image.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256);
+        this.photo.set(canvas.toDataURL('image/jpeg', 0.88).split(',')[1]);
+      } finally {
+        image.close();
+      }
+    } catch {
+      this.error.set('No pudimos abrir la foto. Probá con otra imagen.');
+    } finally {
+      this.processing.set(false);
+    }
+  }
+
   normalizePhone() {
     const formatted = formatPhone(this.phone);
     if (formatted) this.phone = formatted;
   }
 
   async save() {
+    if (this.saving() || this.processing()) return;
     this.saving.set(true);
     this.error.set('');
     this.normalizePhone();
@@ -37,7 +77,9 @@ export class ProfilePage {
         firstName: this.firstName.trim(),
         lastName: this.lastName.trim(),
         phone: this.phone,
+        photo: this.photo() === this.profile.photo() ? undefined : this.photo() ?? '',
       }));
+      this.profile.photo.set(profile.photo ?? null);
       this.apply(profile);
       clinicaSession.name.set(`${profile.firstName} ${profile.lastName}`.trim());
       this.toasts.success('Perfil actualizado', 'Guardamos tus datos.');
@@ -48,9 +90,12 @@ export class ProfilePage {
     }
   }
 
-  private async load() {
+  async load() {
+    this.loading.set(true);
+    this.error.set('');
     try {
-      this.apply(await firstValueFrom(this.auth.profile()));
+      this.apply(await this.profile.load());
+      this.ready.set(true);
     } catch (reason) {
       this.error.set(errorMessage(reason));
     } finally {
@@ -59,6 +104,7 @@ export class ProfilePage {
   }
 
   private apply(profile: PatientProfileDto) {
+    this.photo.set(profile.photo ?? null);
     this.firstName = profile.firstName;
     this.lastName = profile.lastName;
     this.documentNumber = profile.documentNumber;

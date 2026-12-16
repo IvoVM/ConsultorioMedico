@@ -46,9 +46,25 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         return Map(user);
     }
 
+    public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (user.Role != TenantRole.Patient)
+            user.PhoneNumber = staffPhone;
+        // A client that omits the photo keeps it. An empty value explicitly clears it.
+        if (photo is not null)
+            user.ProfilePhoto = photo.Length == 0 ? null : photo;
+        await SaveNameAsync(user, firstName, lastName);
+    }
+
     public async Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        await SaveNameAsync(user, firstName, lastName);
+    }
+
+    private async Task SaveNameAsync(TenantUser user, string firstName, string lastName)
+    {
         user.FirstName = firstName;
         user.LastName = lastName;
         var result = await users.UpdateAsync(user);
@@ -98,6 +114,7 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         user.FirstName = "Cuenta";
         user.LastName = "cerrada";
         user.PhoneNumber = null;
+        user.ProfilePhoto = null;
         user.PasswordHash = null;
         user.LockoutEnabled = true;
         user.LockoutEnd = DateTimeOffset.MaxValue;

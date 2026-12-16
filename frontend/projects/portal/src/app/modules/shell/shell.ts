@@ -5,16 +5,19 @@ import { firstValueFrom } from 'rxjs';
 import { NavNode, UiNav, UiPage } from 'ui';
 import { readClinicName } from '../auth/clinic-name';
 import { AppRoute } from '../../app.routes.enum';
+import { OwnProfile } from '../account/own-profile';
 import { roleLabel } from './models/role-labels';
 
 @Component({
   imports: [RouterOutlet, RouterLink, UiPage, UiNav],
+  providers: [OwnProfile],
   templateUrl: './shell.html',
 })
 export class ShellPage {
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);
+  readonly profile = inject(OwnProfile);
   readonly session = clinicaSession;
   readonly route = AppRoute;
   readonly roleText = computed(() => roleLabel(this.session.role()));
@@ -37,8 +40,6 @@ export class ShellPage {
       });
       nodes.push({ label: 'Historia clínica', path: AppRoute.Historia, icon: 'clinical_notes' });
       nodes.push({ label: 'Mis comprobantes', path: AppRoute.MisComprobantes, icon: 'receipt_long' });
-      // The profile holds the patient's own details, not their health, so it gets its own entry.
-      nodes.push({ label: 'Mi perfil', path: AppRoute.Perfil, icon: 'person' });
       nodes.push({ label: 'Privacidad', path: AppRoute.Privacidad, icon: 'shield_person' });
     } else if (role === TenantRole.Secretary || role === TenantRole.TenantAdmin) {
       nodes.push({
@@ -72,11 +73,13 @@ export class ShellPage {
       nodes.push({ label: 'Caja', path: AppRoute.Caja, icon: 'point_of_sale' });
       nodes.push({ label: 'Insumos', path: AppRoute.Insumos, icon: 'inventory_2' });
     }
+    if (this.session.token()) nodes.push({ label: 'Mi perfil', path: AppRoute.Perfil, icon: 'person' });
     return nodes;
   });
 
   constructor() {
     if (this.session.token() && this.session.mustChangePassword()) void this.router.navigateByUrl(AppRoute.Clave);
+    if (this.session.token() && !this.session.mustChangePassword()) void this.profile.load().catch(() => undefined);
     void readClinicName(this.clinic).then((name) => this.clinicName.set(name));
   }
 

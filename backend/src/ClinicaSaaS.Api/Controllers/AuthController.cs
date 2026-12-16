@@ -6,10 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace ClinicaSaaS.Api.Controllers;
 
 [ApiController]
-[AllowAnonymous]
 [Route("api/acceso")]
 public class AuthController(AuthService auth) : ApiController
 {
+    [AllowAnonymous]
     [HttpPost("ingreso")]
     public Task<IActionResult> Login(LoginCommand command, CancellationToken ct) =>
         Issue(() => auth.LoginTenantAsync(command, ct));
@@ -19,20 +19,23 @@ public class AuthController(AuthService auth) : ApiController
     public Task<IActionResult> ChangePassword(ChangePasswordCommand command, CancellationToken ct) =>
         Issue(() => auth.ChangePasswordAsync(command, ct));
 
-    [Authorize(Roles = AppRoles.Patient)]
+    [Authorize]
     [HttpGet("/api/cuenta/perfil")]
     public Task<IActionResult> Profile(CancellationToken ct) =>
         Run(() => auth.ProfileAsync(ct));
 
-    [Authorize(Roles = AppRoles.Patient)]
+    [Authorize]
+    [RequestSizeLimit(160_000)]
     [HttpPut("/api/cuenta/perfil")]
     public Task<IActionResult> UpdateProfile(UpdatePatientProfileCommand command, CancellationToken ct) =>
         Run(() => auth.UpdateProfileAsync(command, ct));
 
+    [AllowAnonymous]
     [HttpPost("registro")]
     public Task<IActionResult> Register(RegisterPatientCommand command, CancellationToken ct) =>
         Issue(() => auth.RegisterPatientAsync(command, ct));
 
+    [AllowAnonymous]
     [HttpPost("renovar")]
     public async Task<IActionResult> Refresh(CancellationToken ct)
     {
@@ -49,6 +52,7 @@ public class AuthController(AuthService auth) : ApiController
         }
     }
 
+    [AllowAnonymous]
     [HttpPost("salir")]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {

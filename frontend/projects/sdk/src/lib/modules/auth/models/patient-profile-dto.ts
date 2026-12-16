@@ -3,4 +3,5 @@ export interface PatientProfileDto {
   lastName: string;
   documentNumber: string;
   phone: string;
+  photo?: string | null;
 }

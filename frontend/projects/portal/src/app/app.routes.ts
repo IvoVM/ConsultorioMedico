@@ -45,7 +45,6 @@ export const routes: Routes = [
           },
           {
             path: routePath(AppRoute.Perfil),
-            canActivate: [roleGuard(TenantRole.Patient)],
             loadComponent: () => import('./modules/account/profile').then((m) => m.ProfilePage),
           },
           {

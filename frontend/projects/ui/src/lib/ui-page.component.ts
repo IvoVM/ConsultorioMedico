@@ -13,6 +13,7 @@ export class UiPage {
   readonly brand = input('Clínica');
   readonly title = input('');
   readonly frame = input<'shell' | 'auth' | 'entry'>('entry');
+  readonly userPhoto = input<string | null>(null);
   readonly userName = input('');
   readonly userRole = input('');
   readonly logout = output<void>();

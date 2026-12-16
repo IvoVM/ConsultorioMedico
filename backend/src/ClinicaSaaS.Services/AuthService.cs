@@ -58,25 +58,75 @@ public class AuthService(
         throw new BusinessRuleException("El documento o la contraseña no coinciden.");
     }
 
+    private Guid AccountId => currentUser.Id ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
+
     public async Task<PatientProfileDto> ProfileAsync(CancellationToken ct)
     {
-        var client = await OwnClientAsync(ct);
-        return new PatientProfileDto(client.FirstName, client.LastName, client.DocumentNumber, client.Phone);
+        var id = AccountId;
+        var user = await users.Users.Where(u => u.Id == id)
+            .Select(u => new { u.Role, u.FirstName, u.LastName, u.PhoneNumber, u.ProfilePhoto })
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (user.Role == TenantRole.Patient)
+        {
+            var client = await OwnClientAsync(ct);
+            return new(client.FirstName, client.LastName, client.DocumentNumber, client.Phone, user.ProfilePhoto);
+        }
+        var employee = await employees.GetByUserAsync(id, ct) ?? throw new NotFoundException("Empleado no encontrado.");
+        return new(user.FirstName, user.LastName, employee.DocumentNumber ?? "", user.PhoneNumber ?? "", user.ProfilePhoto);
     }
 
     public async Task<PatientProfileDto> UpdateProfileAsync(UpdatePatientProfileCommand command, CancellationToken ct)
     {
+        var id = AccountId;
         var first = command.FirstName.Trim();
         var last = command.LastName.Trim();
         if (first.Length is < 1 or > 80 || last.Length is < 1 or > 80)
             throw new BusinessRuleException("Escribí tu nombre y tu apellido.");
-        var client = await OwnClientAsync(ct);
-        client.FirstName = first;
-        client.LastName = last;
-        client.Phone = PhoneRules.Require(command.Phone);
-        await clients.SaveAsync(ct);
-        await users.UpdateNameAsync(client.UserId!.Value, first, last, ct);
-        return new PatientProfileDto(client.FirstName, client.LastName, client.DocumentNumber, client.Phone);
+        if (command.Photo is { Length: > 0 } photo && !IsAvatar(photo))
+            throw new BusinessRuleException("La foto no es válida. Elegí otra imagen.");
+
+        var user = await users.FindByIdAsync(id, ct) ?? throw new NotFoundException("Usuario no encontrado.");
+        string? staffPhone = null;
+        if (user.Role == TenantRole.Patient)
+        {
+            var client = await OwnClientAsync(ct);
+            client.FirstName = first;
+            client.LastName = last;
+            client.Phone = PhoneRules.Require(command.Phone);
+        }
+        else
+        {
+            if (await employees.GetByUserAsync(id, ct) is not { IsActive: true })
+                throw new BusinessRuleException("Esta cuenta no está activa.");
+            staffPhone = PhoneRules.Optional(command.Phone);
+        }
+
+        // Identity saves the tracked patient and the account in the same database transaction.
+        await users.UpdateOwnProfileAsync(id, first, last, staffPhone, command.Photo, ct);
+        return await ProfileAsync(ct);
+    }
+
+    // The portal exports a square JPEG thumbnail. Check the frame size before storing it.
+    private static bool IsAvatar(ReadOnlySpan<byte> data)
+    {
+        if (data.Length is < 32 or > 100_000 || data[0] != 0xff || data[1] != 0xd8 ||
+            data[^2] != 0xff || data[^1] != 0xd9) return false;
+        var frame = false;
+        for (var i = 2; i + 4 < data.Length && data[i] == 0xff;)
+        {
+            var marker = data[i + 1];
+            var length = (data[i + 2] << 8) | data[i + 3];
+            if (length < 2 || i + 2 + length >= data.Length) return false;
+            if (marker == 0xda) return frame;
+            if (marker is 0xc0 or 0xc2)
+            {
+                if (frame || length < 11 || data[i + 5] != 1 || data[i + 6] != 0 ||
+                    data[i + 7] != 1 || data[i + 8] != 0) return false;
+                frame = true;
+            }
+            i += 2 + length;
+        }
+        return false;
     }
 
     private async Task<Client> OwnClientAsync(CancellationToken ct)

@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthService, ClinicService, TenantRole, clinicaSession } from 'sdk';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +13,7 @@ import { roleLabels } from '../employees/models/role-labels';
 export class ShellPage {
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
+  readonly photo = signal<string | null>(null);
   readonly session = clinicaSession;
   readonly clinicName = clinicName;
   readonly roleLabel = computed(() => {
@@ -69,6 +70,7 @@ export class ShellPage {
     ];
 
   constructor() {
+    void firstValueFrom(this.auth.profile()).then((p) => this.photo.set(p.photo ?? null)).catch(() => undefined);
     void firstValueFrom(this.clinic.clinicProfile())
       .then((profile) => clinicName.set(profile.name))
       .catch(() => undefined);

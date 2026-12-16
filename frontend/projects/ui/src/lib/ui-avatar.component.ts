@@ -30,8 +30,9 @@ export function initials(name: string) {
     '[style.color]': 'tone()[1]',
     'aria-hidden': 'true',
   },
-  template: `{{ letters() }}`,
+  template: `@if (photo()) { <img [src]="'data:image/jpeg;base64,' + photo()" alt="" /> } @else { {{ letters() }} }`,
   styles: `
+    img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
     :host {
       display: inline-grid;
       flex-shrink: 0;
@@ -46,6 +47,7 @@ export function initials(name: string) {
 })
 export class UiAvatar {
   readonly name = input('');
+  readonly photo = input<string | null>(null);
   readonly size = input('2.25rem');
   readonly letters = computed(() => initials(this.name()));
   readonly tone = computed(() => {

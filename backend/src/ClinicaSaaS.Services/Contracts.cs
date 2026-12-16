@@ -38,8 +38,8 @@ public record SaveClinicSettingsCommand(
 
 public record LoginCommand(string DocumentNumber, string Password, LoginAccount? Account = null);
 public record ChangePasswordCommand(string Password);
-public record PatientProfileDto(string FirstName, string LastName, string DocumentNumber, string Phone);
-public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone);
+public record PatientProfileDto(string FirstName, string LastName, string DocumentNumber, string Phone, byte[]? Photo);
+public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone, byte[]? Photo = null);
 public record TokenDto(string Token, string Email, string Name, string Role, string? TenantSlug, bool MustChangePassword);
 
 public record IssuedSession(TokenDto Access, string RefreshToken, DateTimeOffset RefreshExpires);

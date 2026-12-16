@@ -5,6 +5,7 @@
     eyebrow="Portal"
     [title]="session.name() ?? 'Paciente'"
     [userName]="session.name() ?? 'Paciente'"
+    [userPhoto]="profile.photo()"
     [userRole]="roleText()"
     (logout)="logout()"
   >
