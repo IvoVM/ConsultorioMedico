@@ -1,14 +1,14 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, ClinicService, LoginAccount, TenantRole, clinicaSession, errorMessage } from 'sdk';
 import { UiButton, UiClinic, UiField, UiPassword } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readPending } from '../appointments/pending-booking';
 import { readClinicName } from './clinic-name';
 import { AppRoute } from '../../app.routes.enum';
-import { AuthFrom } from './auth-from';
+import { AuthDraft, AuthFrom } from './auth-from';
 
 // One sign-in for patients and staff. The API answers 409 only when the password opens both accounts a document holds,
 // and then the person picks which one to enter with.
@@ -20,7 +20,6 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);
-  private readonly activated = inject(ActivatedRoute);
   readonly route = AppRoute;
   readonly account = LoginAccount;
   documentNumber = '';
@@ -34,16 +33,13 @@ export class LoginPage {
 
   constructor() {
     void readClinicName(this.clinic).then((name) => this.clinicName.set(name));
-    const query = this.activated.snapshot.queryParamMap;
-    this.documentNumber = query.get('documento') ?? '';
-    this.fromRequest.set(query.get('desde') === AuthFrom.Solicitud);
+    const draft = this.router.currentNavigation()?.extras.info as AuthDraft | undefined;
+    this.documentNumber = draft?.documentNumber ?? '';
+    this.fromRequest.set(draft?.from === AuthFrom.Solicitud);
   }
 
-  registerQuery() {
-    const params: Record<string, string> = {};
-    if (this.fromRequest()) params['desde'] = AuthFrom.Solicitud;
-    if (this.documentNumber) params['documento'] = this.documentNumber;
-    return params;
+  registerDraft(): AuthDraft {
+    return { documentNumber: this.documentNumber, from: this.fromRequest() ? AuthFrom.Solicitud : undefined };
   }
 
   restart() {

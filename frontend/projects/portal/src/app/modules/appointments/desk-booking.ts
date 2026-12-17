@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ClinicService, PatientsService, PrivacyNoticeDto, errorMessage } from 'sdk';
-import { UiButton, UiConsent, UiField, formatPhone, UiHelp, staffConsentLabel } from 'ui';
+import { UiButton, UiConsent, UiField, UiPhoneField, formatPhone, UiHelp, staffConsentLabel } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { AppRoute, patientParams } from '../../app.routes.enum';
 
@@ -17,7 +17,7 @@ export interface DeskPatient {
 }
 
 @Component({
-  imports: [UiHelp, FormsModule, UiButton, UiConsent, UiField],
+  imports: [UiHelp, FormsModule, UiButton, UiConsent, UiField, UiPhoneField],
   templateUrl: './desk-booking.html',
 })
 export class DeskBookingPage {
@@ -60,8 +60,8 @@ export class DeskBookingPage {
       this.error.set('Nombre y apellido son obligatorios.');
       return;
     }
-    if (!phone) {
-      this.error.set('El teléfono no es válido.');
+    if (phone === null) {
+      this.error.set(this.phone.trim() ? 'El teléfono no es válido.' : 'El teléfono de contacto es obligatorio.');
       return;
     }
     if (!this.informed()) {
@@ -75,6 +75,6 @@ export class DeskBookingPage {
       phone,
       patientInformed: true,
     };
-    await this.router.navigate([AppRoute.ReservarPaciente], { state: draft });
+    await this.router.navigate([AppRoute.ReservarPaciente], { info: draft });
   }
 }

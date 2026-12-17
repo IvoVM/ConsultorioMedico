@@ -18,7 +18,7 @@
         <div class="grid gap-4 sm:grid-cols-3">
           <ui-field label="Nombre"><input name="firstName" required maxlength="80" [(ngModel)]="firstName" /></ui-field>
           <ui-field label="Apellido"><input name="lastName" required maxlength="80" [(ngModel)]="lastName" /></ui-field>
-          <ui-field label="Teléfono"><input name="phone" type="tel" inputmode="tel" required maxlength="30" placeholder="+54 11 00000000" [(ngModel)]="phone" /></ui-field>
+          <ui-phone-field kind="reception" [(phone)]="phone" />
         </div>
         <ui-consent [notice]="notice()" [label]="consentLabel" [(accepted)]="informed" />
       }

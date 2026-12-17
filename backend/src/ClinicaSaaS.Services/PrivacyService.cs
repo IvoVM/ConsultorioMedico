@@ -16,7 +16,7 @@ public class PrivacyService(
     TimeProvider clock)
 {
     // Change it whenever the text below changes what a person agrees to: older agreements keep the version they read.
-    public const string NoticeVersion = "2026-11-17.2";
+    public const string NoticeVersion = "2026-12-17.1";
 
     // How long a request that never became an appointment, or a closed waitlist entry, is kept before deletion.
     public const int ClosedRequestDays = 90;
@@ -39,9 +39,9 @@ public class PrivacyService(
             new("Quién usa tus datos",
                 $"{where} es responsable de la base de datos de pacientes. El sistema donde se guardan lo opera un proveedor que trata los datos solo por cuenta del consultorio y no los usa para nada más."),
             new("Qué datos y para qué",
-                "Tu nombre, documento, teléfono y cobertura, y los datos de tus turnos, para darte turnos, avisarte si cambian, atenderte y cobrar la consulta. No los usamos para publicidad ni se los damos a terceros para eso."),
+                "Usamos tu nombre, documento, cobertura y los datos de tus turnos para gestionar las reservas, atenderte y cobrar la consulta. Administración usa tu teléfono para confirmar turnos y avisarte si se reprograman o cancelan. No usamos tus datos para publicidad ni los compartimos con terceros con ese fin."),
             new("Qué es obligatorio",
-                "Nombre, documento y teléfono son necesarios para reservar: sin ellos no podemos darte el turno. La obra social es opcional; si no la cargás, el turno es particular."),
+                "Para crear una cuenta o solicitar un turno en el portal, el consultorio requiere nombre, apellido, documento y un teléfono de contacto. Sin esos datos no podés completar el trámite en línea. Si el número es incorrecto, podrías perderte avisos sobre tu turno. Si no indicás una obra social, el turno será particular."),
             new("Datos de salud",
                 "La especialidad que pedís y lo que se escribe en tu historia clínica son datos sensibles. Nadie está obligado a darlos, pero sin ellos no podemos atenderte. Solo los leen vos y los profesionales que te atienden, bajo secreto profesional."),
             new("Quién más los recibe",

@@ -1,22 +1,31 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, ClinicService, PrivacyNoticeDto, clinicaSession, errorMessage } from 'sdk';
-import { UiButton, UiConsent, UiField, UiPassword, formatPhone, passwordIssue } from 'ui';
+import { UiButton, UiConsent, UiField, UiPhoneField, UiPassword, formatPhone, passwordIssue } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readClinicName } from './clinic-name';
 import { AppRoute } from '../../app.routes.enum';
-import { AuthFrom } from './auth-from';
+import { AuthDraft, AuthFrom } from './auth-from';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiButton, UiConsent, UiField, UiPassword],
+  imports: [FormsModule, RouterLink, UiButton, UiConsent, UiField, UiPhoneField, UiPassword],
   templateUrl: './register.html',
+  styles: `
+    @media (min-width: 960px) {
+      .auth-intro {
+        justify-content: flex-start;
+        padding-top: 2.5rem;
+      }
+
+      .auth-side { align-items: start; }
+    }
+  `,
 })
 export class RegisterPage {
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   readonly clinicName = signal('Consultorio');
   documentNumber = '';
   firstName = '';
@@ -34,24 +43,16 @@ export class RegisterPage {
   constructor() {
     void readClinicName(this.clinic).then((name) => this.clinicName.set(name));
     this.clinic.privacyNotice().subscribe({ next: (notice) => this.notice.set(notice) });
-    const query = this.route.snapshot.queryParamMap;
-    this.documentNumber = query.get('documento') ?? '';
-    this.firstName = query.get('nombre') ?? '';
-    this.lastName = query.get('apellido') ?? '';
-    this.phone = query.get('telefono') ?? '';
-    this.fromRequest.set(query.get('desde') === AuthFrom.Solicitud);
+    const draft = this.router.currentNavigation()?.extras.info as AuthDraft | undefined;
+    this.documentNumber = draft?.documentNumber ?? '';
+    this.firstName = draft?.firstName ?? '';
+    this.lastName = draft?.lastName ?? '';
+    this.phone = draft?.phone ?? '';
+    this.fromRequest.set(draft?.from === AuthFrom.Solicitud);
   }
 
-  loginQuery() {
-    const params: Record<string, string> = {};
-    if (this.fromRequest()) params['desde'] = AuthFrom.Solicitud;
-    if (this.documentNumber) params['documento'] = this.documentNumber;
-    return params;
-  }
-
-  normalizePhone() {
-    const formatted = formatPhone(this.phone);
-    if (formatted) this.phone = formatted;
+  loginDraft(): AuthDraft {
+    return { documentNumber: this.documentNumber, from: this.fromRequest() ? AuthFrom.Solicitud : undefined };
   }
 
   async submit() {
@@ -70,8 +71,8 @@ export class RegisterPage {
       return;
     }
     const phone = formatPhone(this.phone);
-    if (!phone) {
-      this.error.set('El teléfono no es válido.');
+    if (phone === null) {
+      this.error.set(this.phone.trim() ? 'El teléfono no es válido.' : 'El teléfono de contacto es obligatorio.');
       return;
     }
     this.phone = phone;

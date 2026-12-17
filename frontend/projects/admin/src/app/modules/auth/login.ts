@@ -8,6 +8,24 @@ import { firstValueFrom } from 'rxjs';
 @Component({
   imports: [FormsModule, UiButton, UiClinic, UiField, UiPassword],
   templateUrl: './login.html',
+  styles: `
+    @media (min-width: 960px) {
+      .auth-split {
+        max-width: 84rem;
+        margin-inline: auto;
+      }
+
+      .auth-intro {
+        --inset: clamp(2rem, 3vw, 3rem);
+        place-self: center;
+        width: 86%;
+        padding: var(--inset) var(--inset) 0;
+      }
+
+      .auth-intro ui-clinic { width: calc(100% + 2 * var(--inset)); }
+      .auth-title { font-size: clamp(1.8rem, 3vw, 2.75rem); }
+    }
+  `,
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);

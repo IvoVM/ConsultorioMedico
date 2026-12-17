@@ -2,14 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClinicService, MedicalRecordDto, MedicalRecordsService, PatientsService, PrivacyNoticeDto, errorMessage } from 'sdk';
-import { MediaWatcherService, UiButton, UiConsent, UiEmpty, UiField, UiModal, UiSkeleton, UiTable, formatPhone, UiHelp, staffConsentLabel } from 'ui';
+import { MediaWatcherService, UiButton, UiConsent, UiEmpty, UiField, UiPhoneField, UiModal, UiSkeleton, UiTable, formatPhone, UiHelp, staffConsentLabel } from 'ui';
 import { TablePager, listParams, queueSearch } from '../../table-pager';
 import { SortCol, SortState, nextSort } from '../../table-sort';
 import { firstValueFrom } from 'rxjs';
 import { age, contactAgreementLabel } from './models/patient-form';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiHelp, SortCol, TablePager, UiButton, UiConsent, UiEmpty, UiField, UiModal, UiSkeleton, UiTable],
+  imports: [FormsModule, RouterLink, UiHelp, SortCol, TablePager, UiButton, UiConsent, UiEmpty, UiField, UiPhoneField, UiModal, UiSkeleton, UiTable],
   templateUrl: './patients.html',
 })
 export class PatientsPage {
@@ -99,20 +99,12 @@ export class PatientsPage {
     queueMicrotask(() => document.getElementById('alta-nombre')?.focus());
   }
 
-  normalizePhone(field: 'phone' | 'emergency') {
-    const current = field === 'phone' ? this.phone : this.emergencyPhone;
-    const formatted = formatPhone(current);
-    if (!formatted) return;
-    if (field === 'phone') this.phone = formatted;
-    else this.emergencyPhone = formatted;
-  }
-
   async create() {
     this.saving.set(true);
     this.error.set('');
     const phone = formatPhone(this.phone);
     const emergencyPhone = this.emergencyPhone.trim() ? formatPhone(this.emergencyPhone) : '';
-    if (!phone || (this.emergencyPhone.trim() && !emergencyPhone)) {
+    if (!phone || emergencyPhone === null) {
       this.error.set('El teléfono no es válido.');
       this.saving.set(false);
       return;
@@ -128,7 +120,7 @@ export class PatientsPage {
       return;
     }
     this.phone = phone;
-    this.emergencyPhone = emergencyPhone ?? '';
+    this.emergencyPhone = emergencyPhone;
     try {
       const created = await firstValueFrom(
         this.patientsApi.createPatient({

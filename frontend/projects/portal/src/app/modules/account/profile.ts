@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
-import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiSkeleton, formatPhone } from 'ui';
+import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
 import { OwnProfile } from './own-profile';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  imports: [FormsModule, UiAvatar, UiIcon, UiButton, UiField, UiSkeleton],
+  imports: [FormsModule, UiAvatar, UiIcon, UiButton, UiField, UiPhoneField, UiSkeleton],
   templateUrl: './profile.html',
 })
 export class ProfilePage {
@@ -62,21 +62,20 @@ export class ProfilePage {
     }
   }
 
-  normalizePhone() {
-    const formatted = formatPhone(this.phone);
-    if (formatted) this.phone = formatted;
-  }
-
   async save() {
     if (this.saving() || this.processing()) return;
+    const phone = formatPhone(this.phone);
+    if (phone === null && (this.patient || this.phone.trim())) {
+      this.error.set(this.phone.trim() ? 'El teléfono no es válido.' : 'El teléfono de contacto es obligatorio.');
+      return;
+    }
     this.saving.set(true);
     this.error.set('');
-    this.normalizePhone();
     try {
       const profile = await firstValueFrom(this.auth.updateProfile({
         firstName: this.firstName.trim(),
         lastName: this.lastName.trim(),
-        phone: this.phone,
+        phone: phone ?? '',
         photo: this.photo() === this.profile.photo() ? undefined : this.photo() ?? '',
       }));
       this.profile.photo.set(profile.photo ?? null);

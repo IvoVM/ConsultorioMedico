@@ -20,9 +20,7 @@
       <ui-field label="Nombre"><input name="firstName" required maxlength="80" autocomplete="off" [(ngModel)]="firstName" /></ui-field>
       <ui-field label="Apellido"><input name="lastName" required maxlength="80" autocomplete="off" [(ngModel)]="lastName" /></ui-field>
     </div>
-    <ui-field label="Teléfono">
-      <input name="phone" type="tel" inputmode="tel" required maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" [(ngModel)]="phone" />
-    </ui-field>
+    <ui-phone-field kind="reception" [(phone)]="phone" />
     <ui-consent [notice]="notice()" [label]="consentLabel" [(accepted)]="informed" />
     @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
     <ui-button type="submit">Elegir horario</ui-button>

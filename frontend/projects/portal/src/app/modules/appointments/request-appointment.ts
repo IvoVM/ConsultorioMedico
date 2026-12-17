@@ -18,16 +18,16 @@ import {
   clinicaSession,
   errorMessage,
 } from 'sdk';
-import { UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiModal, UiMonth, UiSkeleton, formatFecha, formatPhone } from 'ui';
+import { UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiPhoneField, UiModal, UiMonth, UiSkeleton, formatFecha, formatPhone } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { Coverage, Intent, Offer, Step } from './request-appointment.enums';
 import { AppRoute, RouteParam, routePath } from '../../app.routes.enum';
-import { AuthFrom } from '../auth/auth-from';
+import { AuthDraft, AuthFrom } from '../auth/auth-from';
 import { DeskPatient } from './desk-booking';
 
 
 @Component({
-  imports: [FormsModule, RouterLink, UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiModal, UiMonth, UiSkeleton],
+  imports: [FormsModule, RouterLink, UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiPhoneField, UiModal, UiMonth, UiSkeleton],
   templateUrl: './request-appointment.html',
   styleUrl: './request-appointment.css',
 })
@@ -184,19 +184,14 @@ export class RequestAppointmentPage {
     }
   }
 
-  accountDraft() {
+  accountDraft(): AuthDraft {
     return {
-      documento: this.documentNumber,
-      nombre: this.firstName.trim(),
-      apellido: this.lastName.trim(),
-      telefono: this.phone,
-      desde: AuthFrom.Solicitud,
+      documentNumber: this.documentNumber,
+      firstName: this.firstName.trim(),
+      lastName: this.lastName.trim(),
+      phone: this.phone,
+      from: AuthFrom.Solicitud,
     };
-  }
-
-  normalizePhone() {
-    const formatted = formatPhone(this.phone);
-    if (formatted) this.phone = formatted;
   }
 
   when(value: string) {
@@ -378,8 +373,8 @@ export class RequestAppointmentPage {
       this.error.set('El documento no es válido.');
       return;
     }
-    if (!phone) {
-      this.error.set('El teléfono no es válido.');
+    if (phone === null) {
+      this.error.set(this.phone.trim() ? 'El teléfono no es válido.' : 'El teléfono de contacto es obligatorio.');
       return;
     }
     this.firstName = firstName;
@@ -489,6 +484,7 @@ export class RequestAppointmentPage {
   }
 
   private async start() {
+    const draft = this.router.currentNavigation()?.extras.info as DeskPatient | undefined;
     try {
       const [locations, specialties, types] = await Promise.all([
         firstValueFrom(this.organization.locations()),
@@ -500,7 +496,6 @@ export class RequestAppointmentPage {
       this.locationIds.set(locations.filter((location) => location.isActive).map((location) => location.id));
       const staff = clinicaSession.role() === TenantRole.Secretary || clinicaSession.role() === TenantRole.TenantAdmin;
       const requested = this.activated.snapshot.queryParamMap.get(RouteParam.Paciente);
-      const draft = history.state as Partial<DeskPatient> | null;
       const onDeskRoute = this.activated.snapshot.routeConfig?.path === routePath(AppRoute.ReservarPaciente);
       if (staff && onDeskRoute && !requested && !(draft?.documentNumber && draft.firstName && draft.lastName && draft.phone)) {
         await this.router.navigateByUrl(AppRoute.DarTurno);
@@ -508,7 +503,7 @@ export class RequestAppointmentPage {
       }
       if (staff && requested) {
         await this.loadDeskPatient(requested);
-      } else if (staff && draft?.documentNumber && draft.firstName && draft.lastName && draft.phone) {
+      } else if (staff && onDeskRoute && draft?.documentNumber && draft.firstName && draft.lastName && draft.phone) {
         this.deskDraft = {
           documentNumber: draft.documentNumber,
           firstName: draft.firstName,

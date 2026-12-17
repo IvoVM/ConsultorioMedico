@@ -24,7 +24,7 @@
         <ui-field label="Contraseña"><ui-password><input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" /></ui-password></ui-field>
         @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
         <ui-button type="submit" [loading]="loading()">Entrar</ui-button>
-        <p class="text-sm text-ink/70">¿No tenés cuenta? <a [routerLink]="route.Registro" [queryParams]="registerQuery()" class="text-link">Crear cuenta</a></p>
+        <p class="text-sm text-ink/70">¿No tenés cuenta? <a [routerLink]="route.Registro" [info]="registerDraft()" class="text-link">Crear cuenta</a></p>
       </form>
     }
   </section>

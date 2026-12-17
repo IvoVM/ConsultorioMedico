@@ -29,9 +29,7 @@
       <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" autocomplete="given-name" maxlength="80" required /></ui-field>
       <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" autocomplete="family-name" maxlength="80" required /></ui-field>
       <ui-field label="Documento"><input name="documentNumber" [value]="documentNumber" readonly class="bg-mist! text-muted!" /></ui-field>
-      <ui-field [label]="patient ? 'Teléfono' : 'Teléfono (opcional)'">
-        <input name="phone" type="tel" inputmode="tel" [(ngModel)]="phone" (blur)="normalizePhone()" [required]="patient" maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" />
-      </ui-field>
+      <ui-phone-field [kind]="patient ? 'patient' : 'staff'" [(phone)]="phone" />
     </fieldset>
     @if (error()) { <p class="px-5 pb-4 text-pulse sm:px-7" role="alert">{{ error() }}</p> }
     <footer class="flex flex-wrap items-center justify-end gap-3 border-t border-rule px-5 py-4 sm:px-7">

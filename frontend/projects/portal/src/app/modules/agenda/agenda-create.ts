@@ -3,7 +3,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AgendaProfessionalDto, AgendaService, ClinicService, PatientLookupDto, PatientsService, PrivacyNoticeDto, errorMessage } from 'sdk';
-import { SelectOption, ToastService, UiButton, UiConsent, UiField, UiIcon, UiModal, UiSelect, formatPhone, staffConsentLabel } from 'ui';
+import { SelectOption, ToastService, UiButton, UiConsent, UiField, UiPhoneField, UiIcon, UiModal, UiSelect, formatPhone, staffConsentLabel } from 'ui';
 import { clock, dayTitle, inPast, isOverbook, isoAt } from './agenda-time';
 
 enum CreateStep {
@@ -13,7 +13,7 @@ enum CreateStep {
 
 @Component({
   selector: 'agenda-create',
-  imports: [FormsModule, UiButton, UiConsent, UiField, UiIcon, UiModal, UiSelect],
+  imports: [FormsModule, UiButton, UiConsent, UiField, UiPhoneField, UiIcon, UiModal, UiSelect],
   templateUrl: './agenda-create.html',
 })
 export class AgendaCreate {
@@ -99,8 +99,8 @@ export class AgendaCreate {
       this.error.set('Buscá al paciente por documento.');
       return;
     }
-    if (this.unknown() && (!this.firstName.trim() || !this.lastName.trim() || !this.phone.trim())) {
-      this.error.set('No hay un paciente con ese documento: cargá nombre, apellido y teléfono.');
+    if (this.unknown() && (!this.firstName.trim() || !this.lastName.trim())) {
+      this.error.set('Cargá el nombre y el apellido del paciente.');
       return;
     }
     if (this.unknown() && !this.informed()) {
@@ -115,7 +115,14 @@ export class AgendaCreate {
       this.error.set('Con obra social, el número de afiliado es obligatorio.');
       return;
     }
-    if (this.unknown()) this.phone = formatPhone(this.phone) ?? this.phone;
+    if (this.unknown()) {
+      const phone = formatPhone(this.phone);
+      if (phone === null) {
+        this.error.set(this.phone.trim() ? 'El teléfono no es válido.' : 'El teléfono de contacto es obligatorio.');
+        return;
+      }
+      this.phone = phone;
+    }
     this.step.set(CreateStep.Review);
   }
 

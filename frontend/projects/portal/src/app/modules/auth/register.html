@@ -4,7 +4,7 @@
     <h1 class="auth-title">Crear tu cuenta</h1>
     <div class="auth-copy">
       @if (fromRequest()) {
-        <p>Dejamos cargados el documento, el nombre y el teléfono de la solicitud. Elegí una contraseña para ver el turno.</p>
+        <p>Revisá tus datos y elegí una contraseña para ver el turno.</p>
       } @else {
         <p>Con la cuenta ves los turnos y tu historia clínica.</p>
       }
@@ -15,7 +15,7 @@
     <form class="auth-card" (ngSubmit)="submit()">
       <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" required autocomplete="given-name" /></ui-field>
       <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required autocomplete="family-name" /></ui-field>
-      <ui-field label="Teléfono"><input name="phone" type="tel" inputmode="tel" [(ngModel)]="phone" (blur)="normalizePhone()" required maxlength="30" placeholder="+54 11 00000000" autocomplete="tel" /></ui-field>
+      <ui-phone-field [(phone)]="phone" />
       <ui-field label="Documento"><input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" /></ui-field>
       <ui-field label="Contraseña">
         <ui-password><input name="password" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></ui-password>
@@ -27,7 +27,7 @@
       <ui-consent [notice]="notice()" [(accepted)]="accepted" />
       @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
       <ui-button type="submit" [loading]="loading()">Crear cuenta</ui-button>
-      <a [routerLink]="paths.Ingreso" [queryParams]="loginQuery()" class="text-link">Ya tengo cuenta</a>
+      <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="text-link">Ya tengo cuenta</a>
     </form>
   </section>
 </main>

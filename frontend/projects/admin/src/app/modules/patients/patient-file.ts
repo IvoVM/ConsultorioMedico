@@ -2,12 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MedicalRecordDto, MedicalRecordsService, errorMessage } from 'sdk';
-import { UiButton, UiField, UiSkeleton, formatPhone, UiHelp } from 'ui';
+import { UiButton, UiField, UiPhoneField, UiSkeleton, formatPhone, UiHelp } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { PatientForm, age, contactAgreementLabel, shortDate, toForm } from './models/patient-form';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiHelp, UiButton, UiField, UiSkeleton],
+  imports: [FormsModule, RouterLink, UiHelp, UiButton, UiField, UiPhoneField, UiSkeleton],
   templateUrl: './patient-file.html',
 })
 export class PatientFilePage {
@@ -87,19 +87,12 @@ export class PatientFilePage {
     }
   }
 
-  normalizePhone(key: 'phone' | 'emergencyPhone') {
-    const form = this.form();
-    if (!form) return;
-    const formatted = formatPhone(form[key]);
-    if (formatted) this.form.set({ ...form, [key]: formatted });
-  }
-
   async save() {
     const form = this.form();
     if (!form) return;
     const phone = formatPhone(form.phone);
     const emergencyPhone = form.emergencyPhone.trim() ? formatPhone(form.emergencyPhone) : '';
-    if (!phone || (form.emergencyPhone.trim() && !emergencyPhone)) {
+    if (!phone || emergencyPhone === null) {
       this.error.set('El teléfono no es válido.');
       return;
     }
@@ -107,7 +100,7 @@ export class PatientFilePage {
       this.error.set('Confirmá con el paciente que su contacto de emergencia aceptó que lo llamemos.');
       return;
     }
-    const next = { ...form, phone, emergencyPhone: emergencyPhone ?? '' };
+    const next = { ...form, phone, emergencyPhone };
     this.form.set(next);
     this.saving.set(true);
     this.error.set('');
