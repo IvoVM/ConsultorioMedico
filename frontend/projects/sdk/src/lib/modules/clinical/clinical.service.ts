@@ -2,6 +2,11 @@
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/api-client';
 import { queryString } from '../../core/query-string';
+import type { ActivateHistoryCommand } from './models/activate-history-command';
+import type { ActivationDto } from './models/activation-dto';
+import type { HistoryStatusDto } from './models/history-status-dto';
+import type { IssueActivationCommand } from './models/issue-activation-command';
+import type { OpenHistoryCommand } from './models/open-history-command';
 import type { AddBackgroundCommand } from './models/add-background-command';
 import type { AddConsentCommand } from './models/add-consent-command';
 import type { AmendEntryCommand } from './models/amend-entry-command';
@@ -20,6 +25,22 @@ import type { SignatureStampDto } from './models/signature-stamp-dto';
 
 @Injectable({ providedIn: 'root' })
 export class ClinicalService extends ApiClient {
+  historyStatus(query?: { patientId?: string }) {
+    return this.http.get<HistoryStatusDto>(`${this.base}/api/historia/estado${queryString(query)}`);
+  }
+
+  openHistory(body: OpenHistoryCommand) {
+    return this.http.post<number>(`${this.base}/api/historia/abrir`, body);
+  }
+
+  issueHistoryCode(body: IssueActivationCommand) {
+    return this.http.post<ActivationDto>(`${this.base}/api/historia/codigo`, body);
+  }
+
+  activateHistory(body: ActivateHistoryCommand) {
+    return this.http.post<void>(`${this.base}/api/historia/activar`, body);
+  }
+
   diagnoses(query?: { q?: string }) {
     return this.http.get<DiagnosisDto[]>(`${this.base}/api/diagnosticos${queryString(query)}`);
   }

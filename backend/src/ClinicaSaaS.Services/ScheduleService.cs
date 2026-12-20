@@ -13,6 +13,7 @@ public partial class ScheduleService(
     IAppointmentStore appointments,
     IEmployeeStore employees,
     IClientStore clients,
+    ITenantUserStore users,
     IWaitlistStore waitlist,
     IBookingRequestStore requests,
     IMedicalRecordStore records,
@@ -352,7 +353,8 @@ public partial class ScheduleService(
         var clientId = await clients.Clients
             .Where(c => c.UserId == (currentUser.Id ?? Guid.Empty))
             .Select(c => (Guid?)c.Id)
-            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("No hay un paciente asociado a esta cuenta.");
+            .FirstOrDefaultAsync(ct);
+        if (clientId == null) return [];
         return await appointments.Appointments
             .Where(a => a.ClientId == clientId)
             .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Start)
@@ -607,8 +609,17 @@ public partial class ScheduleService(
         var (insurerId, memberNumber) = await CoverageAsync(slot.ProfessionalId, command.InsurerId, command.MemberNumber, ct);
 
         Guid? clientId = null;
+        Guid? requestedBy = null;
         if (currentUser.Role == TenantRole.Patient.ToString() && currentUser.Id is Guid userId)
-            clientId = await clients.Clients.Where(client => client.UserId == userId).Select(client => (Guid?)client.Id).FirstOrDefaultAsync(ct);
+        {
+            var linked = await clients.GetByUserAsync(userId, ct);
+            var ownDocument = linked?.DocumentNumber ?? await users.Users.Where(u => u.Id == userId)
+                .Select(u => u.PendingDocument).SingleOrDefaultAsync(ct);
+            if (!string.Equals(document, ownDocument, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessRuleException("Usá el documento de tu cuenta para pedir un turno.");
+            requestedBy = userId;
+            clientId = linked?.Id;
+        }
 
         var request = await requests.AddAsync(new BookingRequest
         {
@@ -625,6 +636,7 @@ public partial class ScheduleService(
             InsurerId = insurerId,
             MemberNumber = memberNumber,
             ClientId = clientId,
+            RequestedById = requestedBy,
             Status = BookingRequestStatus.Pending,
             CreatedAt = clock.GetUtcNow()
         }, ct);
@@ -665,11 +677,13 @@ public partial class ScheduleService(
     {
         if (currentUser.Role != TenantRole.Patient.ToString() || currentUser.Id is not Guid userId)
             throw new BusinessRuleException("Solo un paciente puede ver sus solicitudes.");
-        var client = await clients.GetByUserAsync(userId, ct)
-            ?? throw new NotFoundException("No hay un paciente asociado a esta cuenta.");
+        var client = await clients.GetByUserAsync(userId, ct);
+        var clientId = client?.Id;
+        var document = client?.DocumentNumber;
         var activeFrom = SchedulingRules.ActiveRequestsFrom(clock.GetUtcNow(), timeZone.Zone);
         return await requests.Entries
-            .Where(request => request.ClientId == client.Id || request.DocumentNumber == client.DocumentNumber)
+            .Where(request => request.RequestedById == userId || (clientId != null &&
+                (request.ClientId == clientId || (request.ClientId == null && request.DocumentNumber == document))))
             .Where(request => request.Start >= activeFrom
                 || request.AppointmentId != null
                 || (request.Status != BookingRequestStatus.Pending && request.Status != BookingRequestStatus.Rescheduled))

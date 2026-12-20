@@ -16,6 +16,7 @@ public class BookingRequest : Auditable
     public DateTimeOffset End { get; set; }
     public Guid? InsurerId { get; set; }
     public string? MemberNumber { get; set; }
+    public Guid? RequestedById { get; set; }
     public Guid? ClientId { get; set; }
     public Guid? AppointmentId { get; set; }
     public BookingRequestStatus Status { get; set; } = BookingRequestStatus.Pending;

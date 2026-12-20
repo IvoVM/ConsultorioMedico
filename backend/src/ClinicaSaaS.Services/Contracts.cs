@@ -271,7 +271,7 @@ public record ClinicalHistoryDto(
     // Null when every page still matches its seal; otherwise the first folio that does not.
     int? BrokenFolio);
 public record HistorySpecialtyDto(Guid Id, string Name, int Encounters);
-public record PatientSummaryDto(Guid Id, int HistoryNumber, string Name, string DocumentNumber, DateOnly BirthDate, string Phone, string? HealthInsurance, string? MemberNumber);
+public record PatientSummaryDto(Guid Id, int? HistoryNumber, string Name, string DocumentNumber, DateOnly BirthDate, string Phone, string? HealthInsurance, string? MemberNumber);
 public record ClinicalAccessDto(DateTimeOffset At, string UserName, TenantRole? Role, ClinicalAccessAction Action, string? Detail);
 
 public record CreatePatientCommand(
@@ -302,7 +302,7 @@ public record PatientLookupDto(
 // The patient's administrative file. Clinical data is not here: only professionals reach it, through the record.
 public record MedicalRecordDto(
     Guid PatientId,
-    int HistoryNumber,
+    int? HistoryNumber,
     string FirstName,
     string LastName,
     string Email,

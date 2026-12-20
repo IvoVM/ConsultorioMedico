@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AccountUserDto, UsersService, errorMessage } from 'sdk';
+import { AccountUserDto, TenantRole, UsersService, errorMessage } from 'sdk';
 import { UiActions, UiButton, UiEmpty, UiField, UiModal, UiSkeleton, UiTable, UiHelp } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { TablePager, listParams, queueSearch } from '../../table-pager';
@@ -13,6 +13,9 @@ import { roleLabels } from '../employees/models/role-labels';
 })
 export class UsersPage {
   private readonly users = inject(UsersService);
+  readonly roles = TenantRole;
+  readonly temporary = signal('');
+  verifiedDocument = '';
   readonly roleLabels = roleLabels;
   readonly people = signal<AccountUserDto[]>([]);
   readonly total = signal(0);
@@ -62,17 +65,23 @@ export class UsersPage {
 
   ask(person: AccountUserDto) {
     this.error.set('');
+    this.verifiedDocument = '';
     this.target.set(person);
   }
 
   async confirm() {
     const person = this.target();
-    if (!person) return;
+    if (!person || this.saving()) return;
     this.error.set('');
     this.saving.set(true);
     try {
-      await firstValueFrom(this.users.resetPassword(person.id));
+      const result = await firstValueFrom(this.users.resetPassword(person.id, this.verifiedDocument));
       this.target.set(null);
+      this.verifiedDocument = '';
+      if (result?.temporaryPassword) {
+        this.temporary.set(result.temporaryPassword);
+        void this.load();
+      }
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {

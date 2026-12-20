@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { HistoryAccess } from '../../src/history-access';
 import { Text } from 'react-native';
 import { api, fechaCorta, todayIso, type Appointment, type History } from '../../src/api';
 import { backgroundLabels, entryTitle } from '../../src/clinical';
@@ -12,61 +14,62 @@ import { Button, Card, Empty, ErrorText, Screen } from '../../src/ui';
 export default function Historia() {
   const { current } = useSession();
   const [today, setToday] = useState<Appointment[]>([]);
-  const [history, setHistory] = useState<History | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => { setFocused(false); setSelected(undefined); };
+  }, []));
   const staff = current?.role === TenantRole.Doctor;
   const patientRole = current?.role === TenantRole.Patient;
 
   useEffect(() => {
-    if (!current) return;
+    if (!staff || !focused) return;
     let alive = true;
-    if (current.role === TenantRole.Doctor) {
-      api.day(todayIso())
-        .then((day) => {
-          if (alive) setToday(day);
-        })
-        .catch(() => undefined);
-      return () => {
-        alive = false;
-      };
-    }
-    setLoading(true);
-    api.history()
-      .then((next) => {
-        if (alive) setHistory(next);
-      })
-      .catch((reason: unknown) => {
-        if (alive) setError(reason instanceof Error ? reason.message : 'No se pudo abrir la historia.');
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [current]);
-
-  async function open(patientId?: string, specialtyId?: string) {
-    setError('');
-    setLoading(true);
-    try {
-      setHistory(await api.history(patientId, specialtyId));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo abrir la historia.');
-    } finally {
-      setLoading(false);
-    }
-  }
+    api.day(todayIso()).then((day) => { if (alive) setToday(day); }).catch(() => { if (alive) setToday([]); });
+    return () => { alive = false; };
+  }, [staff, focused, current]);
 
   const patients = [...new Map(today.map((item) => [item.patientId, item])).values()];
 
   return (
     <Screen title="Historia clínica" subtitle={staff ? 'Abrí la historia de un paciente de hoy.' : 'Tu historia clínica, firmada por cada profesional.'}>
       {staff
-        ? patients.map((item) => <Button key={item.patientId} tone="ghost" label={item.patient} onPress={() => void open(item.patientId)} />)
+        ? patients.map((item) => <Button key={item.patientId} tone="ghost" label={item.patient} onPress={() => setSelected(item.patientId)} />)
         : null}
       {staff && patients.length === 0 ? <Empty text="No tenés pacientes hoy." /> : null}
+      {focused && (patientRole || (staff && selected)) ? (
+        <HistoryAccess key={staff ? selected : current?.email} patientId={staff ? selected : undefined}>
+          <Folios patientId={staff ? selected : undefined} />
+        </HistoryAccess>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Folios({ patientId }: { patientId?: string }) {
+  const [history, setHistory] = useState<History | null>(null);
+  const [specialty, setSpecialty] = useState<string>();
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
+    api.history(patientId, specialty)
+      .then((next) => { if (alive) setHistory(next); })
+      .catch((reason: unknown) => {
+        if (!alive) return;
+        setHistory(null);
+        setError(reason instanceof Error ? reason.message : 'No se pudo abrir la historia.');
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [patientId, specialty]);
+
+  return (
+    <>
       <ErrorText text={error} />
       {loading ? <Empty text="Abriendo la historia…" /> : null}
       {history ? (
@@ -84,13 +87,13 @@ export default function Historia() {
               <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.text}</Text>
             </Card>
           ))}
-          {patientRole && history.specialties.length > 1
+          {!patientId && history.specialties.length > 1
             ? history.specialties.map((item) => (
                 <Button
                   key={item.id}
                   tone={item.id === history.specialty?.id ? undefined : 'ghost'}
                   label={`${item.name} (${item.encounters})`}
-                  onPress={() => void open(undefined, item.id)}
+                  onPress={() => setSpecialty(item.id)}
                 />
               ))
             : null}
@@ -110,6 +113,6 @@ export default function Historia() {
           ))}
         </>
       ) : null}
-    </Screen>
+    </>
   );
 }

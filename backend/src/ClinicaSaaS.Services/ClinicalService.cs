@@ -13,6 +13,8 @@ namespace ClinicaSaaS.Services;
 // record, and every time someone opens, copies or signs it is logged for the patient to see.
 public partial class ClinicalService(
     IClinicalStore clinical,
+    IUnitOfWork unitOfWork,
+    IBookingRequestStore bookingRequests,
     IAppointmentStore appointments,
     IClientStore clients,
     InvoiceService invoices,
@@ -114,6 +116,7 @@ public partial class ClinicalService(
         if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow or AppointmentStatus.Completed)
             throw new BusinessRuleException("Ese turno ya no se puede atender.");
 
+        await RequireHistoryAsync(appointment.ClientId, ct);
         var encounter = await clinical.GetEncounterByAppointmentAsync(appointment.Id, ct);
         if (encounter is null)
         {
@@ -156,6 +159,7 @@ public partial class ClinicalService(
             throw new BusinessRuleException("Solo el profesional de la consulta puede firmarla.");
         if (encounter.IsClosed)
             throw new BusinessRuleException("Esta consulta ya está firmada.");
+        await RequireHistoryAsync(encounter.ClientId, ct);
         if (!EncounterRules.CanSign(encounter.Note))
             throw new BusinessRuleException("Para firmar la consulta hace falta la evolución (la nota clínica).");
         var signer = await SignerAsync(command.Password, ct);
@@ -221,6 +225,7 @@ public partial class ClinicalService(
         if (!result.IsValid)
             throw new ValidationException(result.Errors);
         await EnsureTreatsAsync(command.PatientId, ct);
+        await RequireHistoryAsync(command.PatientId, ct);
         var signer = await SignerAsync(command.Password, ct);
 
         var entry = NewEntry(ClinicalEntryKind.Background, command.PatientId, signer);
@@ -241,6 +246,7 @@ public partial class ClinicalService(
         if (!result.IsValid)
             throw new ValidationException(result.Errors);
         await EnsureTreatsAsync(command.PatientId, ct);
+        await RequireHistoryAsync(command.PatientId, ct);
         byte[] content;
         try
         {
@@ -503,16 +509,17 @@ public partial class ClinicalService(
         if (currentUser.Role == TenantRole.Patient.ToString())
         {
             var own = await clients.Clients
-                .Where(c => c.UserId == (currentUser.Id ?? Guid.Empty))
+                .Where(c => c.UserId == (currentUser.Id ?? Guid.Empty) && c.HistoryNumber != null)
                 .Select(c => c.Id)
                 .FirstOrDefaultAsync(ct);
-            return own == Guid.Empty ? throw new NotFoundException("No hay un paciente asociado a esta cuenta.") : own;
+            return own == Guid.Empty ? throw new ForbiddenException("Vinculá tu historia con el código que te entrega el profesional.") : own;
         }
         if (!IsDoctor)
             throw new BusinessRuleException("Solo el profesional puede ver la historia clínica.");
         if (patientId is not Guid clientId)
             throw new BusinessRuleException("Indicá el paciente.");
         await EnsureTreatsAsync(clientId, ct);
+        await RequireHistoryAsync(clientId, ct);
         return clientId;
     }
 
@@ -544,7 +551,7 @@ public partial class ClinicalService(
             throw new BusinessRuleException("Contá el motivo de la urgencia en 10 a 180 caracteres.");
         await EnsurePatientExistsAsync(command.PatientId, ct);
         await LogAsync(command.PatientId, ClinicalAccessAction.Emergency, reason, ct);
-        await audit.RecordAsync(currentUser.Id, "urgencia", "Historia", command.PatientId.ToString(), reason, ct);
+        await audit.RecordAsync(currentUser.Id, "urgencia", "Historia", command.PatientId.ToString(), null, ct);
     }
 
     private async Task<HistorySpecialtyDto> OwnSpecialtyAsync(CancellationToken ct)

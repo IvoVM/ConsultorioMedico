@@ -89,10 +89,10 @@ public class PrivacyService(
             throw new BusinessRuleException("Confirmá con el paciente que su contacto de emergencia aceptó que lo llamemos.");
     }
 
-    public Task RecordAsync(string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct) =>
-        RecordAsync(ConsentKind.PrivacyNotice, documentNumber, clientId, channel, ct);
+    public Task RecordAsync(string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct, Guid? actor = null) =>
+        RecordAsync(ConsentKind.PrivacyNotice, documentNumber, clientId, channel, ct, actor);
 
-    public Task RecordAsync(ConsentKind kind, string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct) =>
+    public Task RecordAsync(ConsentKind kind, string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct, Guid? actor = null) =>
         consents.AddAsync(new PrivacyConsent
         {
             Id = Guid.NewGuid(),
@@ -101,7 +101,7 @@ public class PrivacyService(
             Kind = kind,
             Channel = channel,
             NoticeVersion = NoticeVersion,
-            RecordedBy = currentUser.Id,
+            RecordedBy = actor ?? currentUser.Id,
             At = clock.GetUtcNow()
         }, ct);
 }

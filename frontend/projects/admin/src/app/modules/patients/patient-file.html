@@ -22,7 +22,7 @@
         <span>DNI {{ f.documentNumber }}</span>
         @if (age() !== null) { <span>{{ age() }} años</span> }
         <span>{{ f.phone }}</span>
-        @if (record(); as r) { <span>Historia clínica N.º {{ r.historyNumber }}</span> }
+        @if (record()?.historyNumber; as number) { <span>Historia clínica N.º {{ number }}</span> } @else { <span>Sin historia clínica abierta</span> }
       </p>
       <ui-help class="mt-3" title="Ficha del paciente">
         <p>Los datos personales, la cobertura y el contacto de emergencia de este paciente. Es lo que ven la recepción al darle un turno y el médico al atenderlo.</p>

@@ -1,17 +1,18 @@
 import { Component, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppointmentDto, AppointmentStatus, AppointmentsService, ClinicalService, DiagnosisDto, EncounterDto, errorMessage } from 'sdk';
+import { AppointmentDto, AppointmentStatus, AppointmentsService, ClinicalService, HistoryStatusDto, DiagnosisDto, EncounterDto, errorMessage } from 'sdk';
 import { displayLabels, shownStatus } from '../appointments/models/appointment-review';
 import { AppRoute, RouteParam, patientParams } from '../../app.routes.enum';
 import { FechaPipe, UiButton, UiCalendar, UiEmpty, UiField, UiSkeleton, UiTable, localDate } from 'ui';
 import { firstValueFrom } from 'rxjs';
+import { HistoryAccess } from './history-access';
 import { SignModal } from './sign-modal';
 
 // The visit is a draft while the professional writes it and can be saved and reopened. Signing it makes it the
 // next folio of the patient's record and closes the appointment for billing; from then on it is only corrected.
 @Component({
-  imports: [FormsModule, RouterLink, FechaPipe, UiButton, UiCalendar, UiEmpty, UiField, UiSkeleton, UiTable, SignModal],
+  imports: [HistoryAccess, FormsModule, RouterLink, FechaPipe, UiButton, UiCalendar, UiEmpty, UiField, UiSkeleton, UiTable, SignModal],
   templateUrl: './doctor.html',
 })
 export class DoctorPage {
@@ -27,6 +28,7 @@ export class DoctorPage {
   readonly pending = signal<EncounterDto[]>([]);
   readonly matches = signal<DiagnosisDto[]>([]);
   readonly chosen = signal<DiagnosisDto[]>([]);
+  readonly access = signal<HistoryStatusDto | null>(null);
   readonly error = signal('');
   readonly loading = signal(true);
   readonly refreshing = signal(false);
@@ -100,18 +102,28 @@ export class DoctorPage {
     void this.open({ appointmentId: encounter.appointmentId, patientId: encounter.patientId, patient: encounter.patient, start: encounter.appointmentStart });
   }
 
+  refreshVisit() {
+    const visit = this.visit();
+    if (visit) void this.open(visit);
+  }
+
   // Reopening a visit brings back the draft that was saved, so nothing written is lost or overwritten blank.
   private async open(visit: { appointmentId: string; patientId: string; patient: string; start: string; type?: string }) {
+    this.access.set(null);
     this.visit.set(visit);
     this.notice.set('');
     this.error.set('');
     this.opening.set(true);
     try {
-      this.fill(await firstValueFrom(this.clinical.encounterForAppointment(visit.appointmentId)));
+      const status = await firstValueFrom(this.clinical.historyStatus({ patientId: visit.patientId }));
+      const draft = status.opened ? await firstValueFrom(this.clinical.encounterForAppointment(visit.appointmentId)) : null;
+      if (this.visit() !== visit) return;
+      this.fill(draft);
+      this.access.set(status);
     } catch (error) {
-      this.error.set(errorMessage(error));
+      if (this.visit() === visit) this.error.set(errorMessage(error));
     } finally {
-      this.opening.set(false);
+      if (this.visit() === visit) this.opening.set(false);
     }
   }
 
@@ -187,7 +199,7 @@ export class DoctorPage {
 
   private async persist() {
     const visit = this.visit();
-    if (!visit) return false;
+    if (!visit || !this.access()?.opened) return false;
     this.error.set('');
     this.notice.set('');
     this.saving.set(true);

@@ -8,7 +8,7 @@ import {
   ClinicalEntryDto,
   ClinicalEntryKind,
   ClinicalHistoryDto,
-  ClinicalService,
+  ClinicalService, HistoryStatusDto,
   ConsentDecision,
   TenantRole,
   clinicaSession,
@@ -31,6 +31,7 @@ import {
   roleLabels,
   vitals,
 } from './models/clinical-labels';
+import { HistoryAccess } from './history-access';
 import { SignModal } from './sign-modal';
 import { Stamp } from './stamp';
 
@@ -45,7 +46,7 @@ enum Signing {
 // specialty, newest first. The professional adds background, consents and corrections, each signed; the patient
 // reads all of it, downloads the copy the law entitles them to and sees who opened it.
 @Component({
-  imports: [FormsModule, FechaPipe, UiBadge, UiButton, UiEmpty, UiField, UiSkeleton, UiTabs, SignModal, Stamp],
+  imports: [HistoryAccess, FormsModule, FechaPipe, UiBadge, UiButton, UiEmpty, UiField, UiSkeleton, UiTabs, SignModal, Stamp],
   templateUrl: './clinical-history.html',
 })
 export class ClinicalHistoryPage {
@@ -67,6 +68,7 @@ export class ClinicalHistoryPage {
   readonly vitals = vitals;
   readonly history = signal<ClinicalHistoryDto | null>(null);
   readonly accesses = signal<ClinicalAccessDto[] | null>(null);
+  readonly access = signal<HistoryStatusDto | null>(null);
   readonly error = signal('');
   readonly notice = signal('');
   readonly loading = signal(false);
@@ -108,12 +110,21 @@ export class ClinicalHistoryPage {
   async load(specialtyId?: string) {
     this.error.set('');
     this.needsEmergency.set(false);
+    this.access.set(null);
     this.loading.set(true);
     try {
       const patient = this.isDoctor() ? { patientId: this.patientId } : {};
+      const status = await firstValueFrom(this.clinical.historyStatus(patient));
+      this.access.set(status);
+      if (!status.opened) {
+        this.history.set(null);
+        return;
+      }
       const query = specialtyId ? { ...patient, specialtyId } : patient;
       this.history.set(await firstValueFrom(this.clinical.clinicalHistory(query)));
     } catch (error) {
+      this.history.set(null);
+      this.accesses.set(null);
       if (this.isDoctor() && error instanceof HttpErrorResponse && error.status === 403) this.needsEmergency.set(true);
       this.error.set(errorMessage(error));
     } finally {

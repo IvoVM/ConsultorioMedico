@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppointmentDto, AppointmentStatus, AppointmentsService, BookingRequestDto, BookingRequestStatus, errorMessage } from 'sdk';
+import { AppointmentDto, AppointmentStatus, AppointmentsService, ClinicalService, BookingRequestDto, BookingRequestStatus, errorMessage } from 'sdk';
 import { appointmentStatusLabels } from './models/appointment-status-labels';
 import { FechaPipe, SelectOption, UiBadge, UiButton, UiEmpty, UiField, UiModal, UiSelect, UiSkeleton, UiTable, UiTabs, TabItem, UiTone } from 'ui';
 import { MyAppointmentsOrder, MyAppointmentsTab, matchesSearch, myAppointmentsTabLabels, myAppointmentsOrderLabels, sortMine } from './models/my-appointments-order';
@@ -19,6 +19,8 @@ const rejected = (item: BookingRequestDto) => item.status === BookingRequestStat
   templateUrl: './my-appointments.html',
 })
 export class MyAppointmentsPage {
+  private readonly clinical = inject(ClinicalService);
+  readonly pendingLink = signal(false);
   private readonly appointmentsApi = inject(AppointmentsService);
   readonly statusLabels = appointmentStatusLabels;
   readonly status = AppointmentStatus;
@@ -40,7 +42,7 @@ export class MyAppointmentsPage {
       key: MyAppointmentsTab.Solicitudes,
       label: myAppointmentsTabLabels[MyAppointmentsTab.Solicitudes],
       icon: 'pending_actions',
-      count: this.requests().filter(waiting).length,
+      count: this.requests().filter(item => this.showRequest(item)).length,
       tone: UiTone.Warn,
     },
   ]);
@@ -55,7 +57,10 @@ export class MyAppointmentsPage {
   );
   readonly liveAppointments = computed(() => this.shownAppointments().filter(live));
   readonly removedAppointments = computed(() => this.shownAppointments().filter((item) => !live(item)));
-  readonly pendingRequests = computed(() => this.shownRequests().filter(waiting));
+  private showRequest(item: BookingRequestDto) {
+    return waiting(item) || (this.pendingLink() && item.status === BookingRequestStatus.Approved);
+  }
+  readonly pendingRequests = computed(() => this.shownRequests().filter(item => this.showRequest(item)));
   readonly rejectedRequests = computed(() => this.shownRequests().filter(rejected));
   readonly requestStatus: Record<BookingRequestStatus, string> = {
     [BookingRequestStatus.Pending]: 'Pendiente',
@@ -74,10 +79,13 @@ export class MyAppointmentsPage {
 
   async load() {
     try {
-      const [appointments, requests] = await Promise.all([
+      const [appointments, requests, status] = await Promise.all([
         firstValueFrom(this.appointmentsApi.myAppointments()),
         firstValueFrom(this.appointmentsApi.myRequests()),
+        firstValueFrom(this.clinical.historyStatus()),
       ]);
+      this.pendingLink.set(!status.linked);
+      if (!status.linked && requests.length && !this.removedView) this.tab.set(MyAppointmentsTab.Solicitudes);
       this.appointments.set(appointments);
       this.requests.set(requests);
     } catch (error) {

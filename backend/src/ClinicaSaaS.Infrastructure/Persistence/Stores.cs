@@ -46,10 +46,20 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         return Map(user);
     }
 
+    public async Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        user.PendingDocument = document?.ToUpperInvariant();
+        user.PhoneNumber = phone;
+        var result = await users.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new ConflictException("No se pudo actualizar la vinculación de la cuenta.");
+    }
+
     public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
-        if (user.Role != TenantRole.Patient)
+        if (user.Role != TenantRole.Patient || user.PendingDocument is not null)
             user.PhoneNumber = staffPhone;
         // A client that omits the photo keeps it. An empty value explicitly clears it.
         if (photo is not null)
@@ -103,6 +113,21 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         await users.UpdateSecurityStampAsync(user);
     }
 
+    // Keep the former principal and its audit trail separate from a replacement login.
+    public async Task SuspendPatientAsync(Guid id, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (user.Role != TenantRole.Patient || user.PasswordHash == null)
+            throw new ConflictException("Esta cuenta no se puede recuperar.");
+        user.Email = user.UserName = $"suspendida.{id:N}@pacientes.local";
+        user.PendingDocument = null;
+        user.PasswordHash = null;
+        user.LockoutEnabled = true;
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        if (!(await users.UpdateAsync(user)).Succeeded)
+            throw new ConflictException("La cuenta cambió. Volvé a abrirla.");
+    }
+
     public async Task CloseAsync(Guid id, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
@@ -113,6 +138,7 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         user.NormalizedUserName = closed.ToUpperInvariant();
         user.FirstName = "Cuenta";
         user.LastName = "cerrada";
+        user.PendingDocument = null;
         user.PhoneNumber = null;
         user.ProfilePhoto = null;
         user.PasswordHash = null;
@@ -390,6 +416,14 @@ public class ClientStore(TenantDbContext db) : IClientStore
 {
     public IQueryable<Client> Clients => db.Clients.AsNoTracking();
 
+    // Serialize issue, reissue and redemption for one patient within the caller's transaction.
+    public async Task<Client> LockAsync(Guid id, CancellationToken ct) =>
+        await db.Clients.FromSqlInterpolated($"SELECT * FROM \"Clients\" WHERE \"Id\" = {id} FOR UPDATE")
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Paciente no encontrado.");
+
+    public Task<int> NextHistoryNumberAsync(CancellationToken ct) =>
+        db.Database.SqlQueryRaw<int>("SELECT nextval('\"HistoryNumbers\"')::integer AS \"Value\"").SingleAsync(ct);
+
     public Task<Client?> GetByUserAsync(Guid userId, CancellationToken ct) =>
         db.Clients.FirstOrDefaultAsync(c => c.UserId == userId, ct);
 
@@ -442,9 +476,12 @@ public class BookingRequestStore(TenantDbContext db) : IBookingRequestStore
             await db.SaveChangesAsync(ct);
     }
 
+    public Task<int> RemovePendingAsync(Guid userId, CancellationToken ct) =>
+        db.BookingRequests.Where(r => r.RequestedById == userId && r.AppointmentId == null).ExecuteDeleteAsync(ct);
+
     public Task<int> RemoveOpenAsync(Guid clientId, string documentNumber, CancellationToken ct) =>
         db.BookingRequests
-            .Where(r => (r.ClientId == clientId || r.DocumentNumber == documentNumber) && r.AppointmentId == null)
+            .Where(r => (r.ClientId == clientId || (r.ClientId == null && r.DocumentNumber == documentNumber)) && r.AppointmentId == null)
             .ExecuteDeleteAsync(ct);
 
     public Task<int> RemoveExpiredAsync(DateTimeOffset before, CancellationToken ct) =>

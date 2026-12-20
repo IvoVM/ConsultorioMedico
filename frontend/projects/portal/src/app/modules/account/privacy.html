@@ -1,6 +1,6 @@
 <header class="mb-6 max-w-prose">
   <h2 class="font-serif text-2xl tracking-tight">Privacidad</h2>
-  <p class="mt-2 text-ink/75">Lo que aceptaste, una copia de todos tus datos y el cierre de tu cuenta.</p>
+  <p class="mt-2 text-ink/75">Consultá tus aceptaciones, descargá los datos de tu ficha vinculada o cerrá tu cuenta.</p>
 </header>
 
 @if (error() && !closing()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
@@ -30,9 +30,9 @@
     <section class="rounded-2xl bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h3 class="font-serif text-lg tracking-tight">Tus datos</h3>
       <p class="mt-2 text-sm text-ink/75">
-        Descargá todo lo que el consultorio guarda sobre vos: ficha, cobertura, turnos, solicitudes, comprobantes, lo que aceptaste y quién abrió tu historia.
-        La historia clínica completa se descarga en PDF desde <a class="text-link" [routerLink]="route.Historia">Historia</a>.
-        Para corregir tu nombre o teléfono usá <a class="text-link" [routerLink]="route.Perfil">Mi perfil</a>; para lo demás, pedilo en la recepción.
+        Cuando vincules tu cuenta, podrás descargar los datos de tu ficha, cobertura, turnos, solicitudes, comprobantes, lo que aceptaste y quién abrió tu historia.
+        Podés activar el acceso y descargar el PDF de tu historia desde <a class="text-link" [routerLink]="route.Historia">Historia</a>.
+        Para corregir tu nombre o teléfono usá <a class="text-link" [routerLink]="route.Perfil">Mi perfil</a>. Para otros cambios, comunicate con recepción.
       </p>
       <ui-button class="mt-4" variant="outlined" [loading]="busy() && !closing()" (click)="download()">Descargar mis datos</ui-button>
     </section>
@@ -42,7 +42,7 @@
       <p class="mt-2 text-sm text-ink/75">
         Se borran tus solicitudes que no llegaron a turno y tu lugar en la lista de espera, y ya no vas a poder entrar con esta cuenta.
         Tu historia clínica y tus comprobantes quedan guardados en el consultorio: la ley obliga a conservar la historia al menos diez años.
-        Si volvés, te registrás de nuevo con tu documento y recuperás tu historia.
+        Si volvés a registrarte, necesitás un nuevo código presencial para recuperar el acceso a tu historia.
       </p>
       <ui-button class="mt-4" variant="outlined" (click)="openClose()">Cerrar mi cuenta</ui-button>
     </section>

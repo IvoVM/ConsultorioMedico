@@ -64,6 +64,8 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
         base.OnModelCreating(builder);
         builder.Entity<TenantUser>(e =>
         {
+            e.Property(u => u.PendingDocument).HasMaxLength(20);
+            e.HasIndex(u => u.PendingDocument).IsUnique();
             e.ToTable("Users");
             e.Property(u => u.FirstName).HasMaxLength(80);
             e.Property(u => u.LastName).HasMaxLength(80);
@@ -188,7 +190,9 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
             e.Property(c => c.Phone).HasMaxLength(30);
             e.HasIndex(c => c.UserId).IsUnique();
             e.HasIndex(c => c.DocumentNumber).IsUnique();
-            e.Property(c => c.HistoryNumber).HasDefaultValueSql("nextval('\"HistoryNumbers\"')").ValueGeneratedOnAdd();
+            e.Property(c => c.ActivationHash).HasMaxLength(64);
+            e.Property(c => c.DocumentNumber).IsConcurrencyToken();
+            e.Property(c => c.UserId).IsConcurrencyToken();
             e.HasIndex(c => c.HistoryNumber).IsUnique();
         });
         builder.Entity<MedicalRecord>(e =>
@@ -225,6 +229,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
         });
         builder.Entity<BookingRequest>(e =>
         {
+            e.HasIndex(r => r.RequestedById);
             Audited(e);
             e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(r => r.Name).HasMaxLength(160);

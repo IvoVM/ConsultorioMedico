@@ -324,6 +324,10 @@
     
     
     
+    "/api/historia/estado": {"get":{"operationId":"historyStatus","parameters":[{"name":"patientId","in":"query","schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HistoryStatusDto"}}}}}}},
+    "/api/historia/abrir": {"post":{"operationId":"openHistory","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OpenHistoryCommand"}}}},"responses":{"200":{"content":{"application/json":{"schema":{"type":"integer"}}}}}}},
+    "/api/historia/codigo": {"post":{"operationId":"issueHistoryCode","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/IssueActivationCommand"}}}},"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivationDto"}}}}}}},
+    "/api/historia/activar": {"post":{"operationId":"activateHistory","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivateHistoryCommand"}}}},"responses":{"204":{}}}},
     "/api/historia": {
       "get": {
         "operationId": "clinicalHistory",
@@ -732,7 +736,7 @@
         "required": ["id", "historyNumber", "name", "documentNumber", "birthDate", "phone"],
         "properties": {
           "id": { "type": "string" },
-          "historyNumber": { "type": "integer" },
+          "historyNumber": { "type": "integer", "nullable": true },
           "name": { "type": "string" },
           "documentNumber": { "type": "string" },
           "birthDate": { "type": "string" },
@@ -742,6 +746,11 @@
         }
       },
       "HistorySpecialtyDto": { "type": "object", "required": ["id", "name", "encounters"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "encounters": { "type": "integer" } } },
+      "HistoryStatusDto": {"type":"object","required":["opened","linked"],"properties":{"opened":{"type":"boolean"},"linked":{"type":"boolean"},"name":{"type":"string","nullable":true},"documentNumber":{"type":"string","nullable":true},"birthDate":{"type":"string","nullable":true}}},
+      "OpenHistoryCommand": {"type":"object","required":["patientId","documentNumber","identityVerified","confirmCreation"],"properties":{"patientId":{"type":"string"},"documentNumber":{"type":"string"},"identityVerified":{"type":"boolean"},"confirmCreation":{"type":"boolean"},"emergencyReason":{"type":"string","nullable":true}}},
+      "IssueActivationCommand": {"type":"object","required":["patientId","documentNumber","identityVerified"],"properties":{"patientId":{"type":"string"},"documentNumber":{"type":"string"},"identityVerified":{"type":"boolean"}}},
+      "ActivationDto": {"type":"object","required":["code","expiresAt"],"properties":{"code":{"type":"string"},"expiresAt":{"type":"string"}}},
+      "ActivateHistoryCommand": {"type":"object","required":["code"],"properties":{"code":{"type":"string"}}},
       "ClinicalHistoryDto": {
         "type": "object",
         "required": ["patient", "specialties", "background", "entries"],
@@ -762,7 +771,7 @@
         "required": ["patientId", "historyNumber", "firstName", "lastName", "email", "documentNumber", "birthDate", "phone"],
         "properties": {
           "patientId": { "type": "string" },
-          "historyNumber": { "type": "integer" },
+          "historyNumber": { "type": "integer", "nullable": true },
           "firstName": { "type": "string" },
           "lastName": { "type": "string" },
           "email": { "type": "string" },
@@ -858,7 +867,7 @@
       },
       "ClinicalEntryKind": { "type": "string", "enum": ["Visit", "Amendment", "Background", "Consent"] },
       "ConsentDecision": { "type": "string", "enum": ["Accepted", "Revoked"] },
-      "ClinicalAccessAction": { "type": "string", "enum": ["View", "Copy", "Sign", "Amend", "Attachment", "Emergency"] },
+      "ClinicalAccessAction": { "type": "string", "enum": ["View", "Copy", "Sign", "Amend", "Attachment", "Emergency", "OpenHistory"] },
       "AddBackgroundCommand": {
         "type": "object",
         "required": ["patientId", "kind", "text", "password"],

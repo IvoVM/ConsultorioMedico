@@ -30,12 +30,17 @@ export default function Medico() {
   }, []);
 
   async function open(item: Appointment) {
-    setPicked(item);
+    setPicked(null);
     setError('');
     setNotice('');
     setPassword('');
     try {
+      if (!(await api.historyStatus(item.patientId)).opened) {
+        setNotice('Primero verificá la identidad y creá la historia del paciente en Historia clínica.');
+        return;
+      }
       const draft = await api.encounterFor(item.id);
+      setPicked(item);
       setEncounterId(draft?.id ?? '');
       setNote(draft?.note ?? '');
       setPlan(draft?.plan ?? '');

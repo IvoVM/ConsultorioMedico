@@ -22,6 +22,7 @@ export const consentLabels: Record<ConsentDecision, string> = {
 };
 
 export const accessLabels: Record<ClinicalAccessAction, string> = {
+  [ClinicalAccessAction.OpenHistory]: 'Creó la historia clínica',
   [ClinicalAccessAction.View]: 'Abrió la historia',
   [ClinicalAccessAction.Copy]: 'Descargó una copia',
   [ClinicalAccessAction.Sign]: 'Firmó un folio',

@@ -10,7 +10,7 @@ export class UsersService extends ApiClient {
     return this.http.get<PageDto<AccountUserDto>>(`${this.base}/api/usuarios${queryString(query)}`);
   }
 
-  resetPassword(id: string) {
-    return this.http.post<void>(`${this.base}/api/usuarios/${id}/reiniciar-clave`, {});
+  resetPassword(id: string, verifiedDocument?: string) {
+    return this.http.post<{ temporaryPassword?: string | null }>(`${this.base}/api/usuarios/${id}/reiniciar-clave`, { verifiedDocument });
   }
 }

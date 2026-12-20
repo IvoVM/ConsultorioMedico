@@ -1,0 +1,59 @@
+<section class="mb-5 grid max-w-2xl gap-4 rounded-xl border border-rule bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+  @if (!patientId()) {
+    <h2 class="text-2xl font-semibold tracking-tight">Historia clínica pendiente de habilitación</h2>
+    <p class="text-ink/75">Pedile al profesional que verifique tu identidad en el consultorio. Ingresá el código que te entregue para vincular tu cuenta. Podés seguir solicitando turnos sin activarla.</p>
+    <form class="grid gap-4" (ngSubmit)="submit()">
+      <ui-field label="Código de vinculación">
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="8 dígitos" [(ngModel)]="code" required />
+      </ui-field>
+      <p class="text-sm text-muted">Es de un solo uso y vence en 15 minutos. Después de cinco intentos fallidos, necesitás uno nuevo.</p>
+      <ui-button type="submit" [loading]="busy()" [disabled]="code.length !== 8">Vincular mi historia</ui-button>
+    </form>
+    <p class="text-sm text-muted">Si no podés usar el portal, podés solicitar una copia en recepción acreditando tu identidad.</p>
+  } @else if (issued(); as activation) {
+    <h3 class="text-lg font-semibold">Código para {{ status().name }}</h3>
+    <p class="rounded-lg bg-clinic-wash py-4 text-center text-3xl font-semibold tracking-widest text-clinic-deep" role="status">{{ activation.code }}</p>
+    <p>Entregáselo únicamente al paciente verificado. Tiene 15 minutos para ingresarlo en Historia clínica desde su cuenta.</p>
+    <ui-button variant="outlined" (click)="issued.set(null)">Ocultar código</ui-button>
+  } @else if (status().opened && !issuing()) {
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-muted">La historia está abierta. El acceso del paciente sigue pendiente.</p>
+      <ui-button variant="outlined" (click)="issuing.set(true)">Generar código de vinculación</ui-button>
+    </div>
+  } @else {
+    <h3 class="text-xl font-semibold tracking-tight">{{ status().opened ? 'Vincular la cuenta del paciente' : 'Crear historia clínica' }}</h3>
+    <div class="rounded-lg bg-mist p-4">
+      <strong>{{ status().name }}</strong>
+      <p class="mt-1 text-sm">Documento {{ status().documentNumber }} · Nacimiento {{ status().birthDate?.split('-')?.reverse()?.join('/') || 'sin informar' }}</p>
+    </div>
+    @if (!emergency) {
+      <label class="flex items-start gap-3">
+        <input type="checkbox" name="verified" class="mt-1" [(ngModel)]="verified" />
+        Verifiqué la identidad del paciente con su documento y confirmé que corresponde a esta ficha.
+      </label>
+    }
+    @if (!status().opened) {
+      <label class="flex items-start gap-3">
+        <input type="checkbox" name="confirmCreation" class="mt-1" [(ngModel)]="confirm" />
+        Confirmo la creación de la historia clínica de este paciente.
+      </label>
+      @if (emergency) {
+        <ui-field label="Motivo de la urgencia sin identificación">
+          <textarea name="reason" rows="2" maxlength="180" [(ngModel)]="reason"></textarea>
+        </ui-field>
+        <p class="text-sm text-ochre">Se registrará la excepción. No se habilitará el acceso del paciente.</p>
+      }
+      <div class="flex flex-wrap items-center gap-4">
+        <ui-button [disabled]="!confirm || (emergency ? reason.trim().length < 10 : !verified)" [loading]="busy()" (click)="submit()">Crear historia clínica</ui-button>
+        <button type="button" class="text-link text-sm" (click)="emergency = !emergency; verified = false; confirm = false; reason = ''">{{ emergency ? 'Volver a verificar identidad' : 'Urgencia sin identificación' }}</button>
+      </div>
+    } @else {
+      <p class="text-sm text-muted">Un código nuevo anula el anterior. Entregalo en persona después de verificar el documento.</p>
+      <div class="flex gap-3">
+        <ui-button [disabled]="!verified" [loading]="busy()" (click)="submit()">Generar código</ui-button>
+        <ui-button variant="ghost" (click)="issuing.set(false); verified = false">Cancelar</ui-button>
+      </div>
+    }
+  }
+  @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
+</section>

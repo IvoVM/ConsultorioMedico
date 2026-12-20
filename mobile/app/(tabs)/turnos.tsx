@@ -42,7 +42,7 @@ export default function Turnos() {
   }
 
   return (
-    <Screen title="Mis turnos" subtitle="La secretaría confirma cada solicitud. Cuando lo hace, el turno queda asociado a tu documento: recordá llevarlo al consultorio.">
+    <Screen title="Mis turnos" subtitle="Acá ves tus solicitudes. Para consultar los turnos anteriores, ingresá el código del profesional en Historia clínica.">
       <ErrorText text={error} />
       {requests.map((item) => (
         <Card key={item.id}>

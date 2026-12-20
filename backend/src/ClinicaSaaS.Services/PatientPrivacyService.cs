@@ -10,6 +10,7 @@ namespace ClinicaSaaS.Services;
 // not deleted: the law keeps the record for ten years (Ley 26.529, art. 18) and the invoices for the tax authority.
 public class PatientPrivacyService(
     IClientStore clients,
+    IUnitOfWork unitOfWork,
     IMedicalRecordStore records,
     IConsentStore consents,
     IAppointmentStore appointments,
@@ -37,7 +38,7 @@ public class PatientPrivacyService(
 
     public async Task<PrivacyCenterDto> CenterAsync(CancellationToken ct)
     {
-        var client = await OwnClientAsync(ct);
+        var client = await clients.GetByUserAsync(UserId, ct);
         var given = await ConsentsOfAsync(client, ct);
         return new PrivacyCenterDto(
             PrivacyService.NoticeVersion,
@@ -49,14 +50,16 @@ public class PatientPrivacyService(
     public async Task<PrivacyCenterDto> AcceptAsync(AcceptPrivacyCommand command, CancellationToken ct)
     {
         PrivacyService.RequireAccepted(command.PrivacyVersion);
-        var client = await OwnClientAsync(ct);
-        await privacy.RecordAsync(client.DocumentNumber, client.Id, ConsentChannel.Account, ct);
+        var client = await clients.GetByUserAsync(UserId, ct);
+        var document = client?.DocumentNumber ?? await PendingDocumentAsync(ct);
+        await privacy.RecordAsync(document, client?.Id, ConsentChannel.Account, ct);
         return await CenterAsync(ct);
     }
 
     public async Task<FileDto> ExportAsync(CancellationToken ct)
     {
-        var client = await OwnClientAsync(ct);
+        var client = await clients.GetByUserAsync(UserId, ct);
+        if (client is null) throw new ForbiddenException("Vinculá tu cuenta antes de descargar la ficha. También podés solicitar tus datos en recepción.");
         var file = await records.GetByClientAsync(client.Id, ct);
         var export = new
         {
@@ -95,37 +98,57 @@ public class PatientPrivacyService(
 
     // Closes the sign-in and deletes what only served the account: requests that never became an appointment and
     // the waitlist. The patient's file, appointments, record and invoices stay, as the law requires.
-    public async Task CloseAccountAsync(CloseAccountCommand command, CancellationToken ct)
-    {
-        var userId = currentUser.Id ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
-        if (!await users.CheckPasswordAsync(userId, command.Password ?? "", ct))
-            throw new BusinessRuleException("La contraseña no es correcta.");
-        var owned = await OwnClientAsync(ct);
-        var now = clock.GetUtcNow();
-        if (await appointments.Appointments.AnyAsync(a => a.ClientId == owned.Id && a.Start > now && Upcoming.Contains(a.Status), ct))
-            throw new BusinessRuleException("Tenés turnos por venir. Cancelalos antes de cerrar la cuenta.");
+    public Task CloseAccountAsync(CloseAccountCommand command, CancellationToken ct) =>
+        unitOfWork.InTransactionAsync(async () =>
+        {
+            var userId = currentUser.Id ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
+            if (!await users.CheckPasswordAsync(userId, command.Password ?? "", ct))
+                throw new BusinessRuleException("La contraseña no es correcta.");
+            var owned = await clients.Clients.AsNoTracking().SingleOrDefaultAsync(c => c.UserId == userId, ct);
+            if (owned == null)
+            {
+                var document = await PendingDocumentAsync(ct);
+                var id = await clients.Clients.Where(c => c.DocumentNumber.ToUpper() == document)
+                    .Select(c => (Guid?)c.Id).SingleOrDefaultAsync(ct);
+                if (id is Guid pendingId)
+                {
+                    var pending = await clients.LockAsync(pendingId, ct);
+                    if (pending.UserId == userId) throw new ConflictException("La cuenta cambió. Volvé a ingresar.");
+                    if (pending.DocumentNumber.ToUpperInvariant() == document) pending.ClearActivation();
+                }
+                await requests.RemovePendingAsync(userId, ct);
+                await users.CloseAsync(userId, ct);
+                await sessions.RevokeUserAsync(userId, ct);
+                await audit.RecordAsync(userId, "baja de cuenta sin vincular", "Paciente", null, null, ct);
+                return true;
+            }
+            var client = await clients.LockAsync(owned.Id, ct);
+            if (client.UserId != userId) throw new ConflictException("La cuenta cambió. Volvé a ingresar.");
+            var now = clock.GetUtcNow();
+            if (await appointments.Appointments.AnyAsync(a => a.ClientId == owned.Id && a.Start > now && Upcoming.Contains(a.Status), ct))
+                throw new BusinessRuleException("Tenés turnos por venir. Cancelalos antes de cerrar la cuenta.");
 
-        var removedRequests = await requests.RemoveOpenAsync(owned.Id, owned.DocumentNumber, ct);
-        var removedWaitlist = await waitlist.RemoveForClientAsync(owned.Id, ct);
-        var client = await clients.GetAsync(owned.Id, ct) ?? throw new NotFoundException("No hay una ficha para esta cuenta.");
-        client.UserId = null;
-        await clients.SaveAsync(ct);
-        await users.CloseAsync(userId, ct);
-        await sessions.RevokeUserAsync(userId, ct);
-        await audit.RecordAsync(userId, "baja de cuenta", "Paciente", client.Id.ToString(), $"{removedRequests} solicitudes y {removedWaitlist} esperas borradas", ct);
-    }
+            var removedRequests = await requests.RemoveOpenAsync(owned.Id, owned.DocumentNumber, ct);
+            var removedWaitlist = await waitlist.RemoveForClientAsync(owned.Id, ct);
+            client.ClearActivation();
+            client.UserId = null;
+            await clients.SaveAsync(ct);
+            await users.CloseAsync(userId, ct);
+            await sessions.RevokeUserAsync(userId, ct);
+            await audit.RecordAsync(userId, "baja de cuenta", "Paciente", client.Id.ToString(), $"{removedRequests} solicitudes y {removedWaitlist} esperas borradas", ct);
+            return true;
+        }, ct);
 
-    private async Task<List<ConsentDto>> ConsentsOfAsync(Client client, CancellationToken ct) =>
-        await consents.Consents
-            .Where(c => c.ClientId == client.Id || c.DocumentNumber == client.DocumentNumber)
+    private async Task<List<ConsentDto>> ConsentsOfAsync(Client? client, CancellationToken ct) =>
+        await (client == null ? consents.Consents.Where(c => c.RecordedBy == UserId)
+            : consents.Consents.Where(c => c.ClientId == client.Id || c.RecordedBy == UserId || (c.ClientId == null && c.DocumentNumber == client.DocumentNumber)))
             .OrderByDescending(c => c.At)
             .Select(c => new ConsentDto(c.Kind, c.Channel, c.NoticeVersion, c.At))
             .ToListAsync(ct);
 
-    private async Task<Client> OwnClientAsync(CancellationToken ct)
-    {
-        var userId = currentUser.Id ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
-        return await clients.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == userId, ct)
-            ?? throw new NotFoundException("No hay una ficha para esta cuenta.");
-    }
+    private Guid UserId => currentUser.Id ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
+
+    private async Task<string> PendingDocumentAsync(CancellationToken ct) =>
+        await users.Users.Where(u => u.Id == UserId).Select(u => u.PendingDocument).SingleOrDefaultAsync(ct)
+            ?? throw new ForbiddenException("Volvé a ingresar a tu cuenta.");
 }

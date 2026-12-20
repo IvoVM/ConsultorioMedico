@@ -45,6 +45,7 @@ public interface ITenantUserStore
     Task<TenantAccount?> FindByIdAsync(Guid id, CancellationToken ct);
     Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);
     Task<TenantAccount> CreateAsync(string email, string password, string firstName, string lastName, TenantRole role, bool mustChangePassword, CancellationToken ct);
+    Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct);
     Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct);
     Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct);
     Task UpdateProfileAsync(Guid id, string firstName, string lastName, string email, TenantRole role, CancellationToken ct);
@@ -52,6 +53,7 @@ public interface ITenantUserStore
     Task SetDocumentPasswordAsync(Guid id, string password, CancellationToken ct);
     // Leaves the account unusable and without the person's name, so the document can sign up again from scratch.
     Task CloseAsync(Guid id, CancellationToken ct);
+    Task SuspendPatientAsync(Guid id, CancellationToken ct);
 }
 
 public interface IEmployeeStore
@@ -135,6 +137,8 @@ public interface IAppointmentStore
 public interface IClientStore
 {
     IQueryable<Client> Clients { get; }
+    Task<Client> LockAsync(Guid id, CancellationToken ct);
+    Task<int> NextHistoryNumberAsync(CancellationToken ct);
     Task<Client?> GetByUserAsync(Guid userId, CancellationToken ct);
     Task<Client?> GetAsync(Guid id, CancellationToken ct);
     Task<Client> AddAsync(Client client, CancellationToken ct);
@@ -156,6 +160,7 @@ public interface IBookingRequestStore
     Task SaveAsync(CancellationToken ct);
     Task LinkDocumentAsync(string documentNumber, Guid clientId, CancellationToken ct);
     // Deletes the patient's requests that never became an appointment; returns how many.
+    Task<int> RemovePendingAsync(Guid userId, CancellationToken ct);
     Task<int> RemoveOpenAsync(Guid clientId, string documentNumber, CancellationToken ct);
     // Deletes requests that never became an appointment and whose time passed before the given moment.
     Task<int> RemoveExpiredAsync(DateTimeOffset before, CancellationToken ct);

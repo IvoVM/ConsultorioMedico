@@ -104,21 +104,6 @@ public class ClinicSeeder(TenantDbContext db, UserManager<TenantUser> users, ICo
 
         await EnsureUserAsync("secretaria@demo.local", password, "Laura", "Benítez", TenantRole.Secretary, null, ct);
         await EnsureUserAsync("medico@demo.local", password, "Martín", "Ríos", TenantRole.Doctor, "MN 12345", ct);
-        var clientUser = await EnsureUserAsync("paciente@demo.local", password, "Ana", "Pérez", TenantRole.Patient, null, ct);
-        if (!await db.Clients.AnyAsync(c => c.UserId == clientUser.Id, ct))
-        {
-            db.Clients.Add(new Client
-            {
-                Id = Guid.NewGuid(),
-                UserId = clientUser.Id,
-                FirstName = "Ana",
-                LastName = "Pérez",
-                DocumentNumber = "30111222",
-                BirthDate = new DateOnly(1990, 4, 12),
-                Phone = "1112345678"
-            });
-            await db.SaveChangesAsync(ct);
-        }
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById(configuration["TimeZone"] ?? "America/Argentina/Buenos_Aires");
         var admin = await users.FindByEmailAsync(adminEmail);

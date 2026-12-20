@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AppointmentsService,
   ClinicService,
-  ClinicalService,
+  AuthService,
   PrivacyNoticeDto,
   InsurerDto,
   OrganizationService,
@@ -35,7 +35,7 @@ export class RequestAppointmentPage {
   private readonly organization = inject(OrganizationService);
   private readonly schedule = inject(ScheduleService);
   private readonly appointments = inject(AppointmentsService);
-  private readonly clinical = inject(ClinicalService);
+  private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   readonly notice = signal<PrivacyNoticeDto | null>(null);
   readonly accepted = signal(false);
@@ -171,16 +171,16 @@ export class RequestAppointmentPage {
         : 'Es para ver a un profesional. Después podés tomar el turno más próximo o elegir el día.';
       case Step.Day: return 'Los días con borde verde tienen horarios disponibles.';
       case Step.Time: return `${this.specialtyName()}. Elegí un horario.`;
-      case Step.Data: return 'Nombre, apellido, documento y teléfono. Con el documento vas a poder ver esta solicitud.';
+      case Step.Data: return 'Nombre, apellido, documento y teléfono. La secretaría necesita tu teléfono para contactarte sobre el turno.';
       case Step.Coverage: return this.insurers().length ? 'Si no tenés, el turno queda como particular.' : 'Este profesional atiende como particular.';
       case Step.Review: return this.forDesk()
         ? 'Al confirmar, el turno queda en la agenda y asociado al documento.'
         : 'Al enviarla, la secretaría confirma el turno.';
       default: return this.forDesk()
-        ? 'El turno quedó en la agenda. La persona lo ve cuando entra con ese documento.'
+        ? 'El turno quedó en la agenda. El paciente podrá verlo cuando vincule su cuenta.'
         : this.session.token()
-        ? 'La secretaría puede contactarte para confirmar el turno. También lo vas a ver en Mis turnos.'
-        : 'La secretaría puede contactarte para confirmar el turno. Si querés ver el estado del turno y tu información personal, podés crear una cuenta.';
+        ? 'La secretaría puede contactarte para confirmar el turno. Consultá el estado en Mis turnos.'
+        : 'La secretaría puede contactarte para confirmar el turno. Para ver turnos anteriores, creá tu cuenta y vinculala con el código del profesional.';
     }
   }
 
@@ -518,13 +518,12 @@ export class RequestAppointmentPage {
         this.profileReady.set(true);
         this.forDesk.set(true);
       } else if (clinicaSession.role() === TenantRole.Patient) {
-        const history = await firstValueFrom(this.clinical.clinicalHistory()).catch(() => null);
-        if (history) {
-          const parts = history.patient.name.trim().split(/\s+/);
-          this.firstName = parts[0] ?? '';
-          this.lastName = parts.slice(1).join(' ');
-          this.phone = formatPhone(history.patient.phone) ?? history.patient.phone;
-          this.documentNumber = history.patient.documentNumber;
+        const profile = await firstValueFrom(this.auth.profile());
+        if (profile) {
+          this.firstName = profile.firstName;
+          this.lastName = profile.lastName;
+          this.phone = formatPhone(profile.phone) ?? profile.phone;
+          this.documentNumber = profile.documentNumber;
           this.profileReady.set(Boolean(this.firstName.trim() && this.lastName.trim() && this.documentNumber.trim() && this.phone.trim()));
         }
       }

@@ -3,19 +3,18 @@ import { useState } from 'react';
 import { formatPhone, passwordIssue } from '../src/account';
 import { register } from '../src/api';
 import { Consent, usePrivacyNotice } from '../src/consent';
-import { AuthFrom } from '../src/status';
 import { Button, ErrorText, Field, Screen } from '../src/ui';
 
 export default function Registro() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ documento?: string; nombre?: string; apellido?: string; telefono?: string; desde?: string }>();
+  const params = useLocalSearchParams<{ desde?: string }>();
   const [form, setForm] = useState({
     password: '',
     confirm: '',
-    firstName: params.nombre ?? '',
-    lastName: params.apellido ?? '',
-    documentNumber: params.documento ?? '',
-    phone: params.telefono ?? '',
+    firstName: '',
+    lastName: '',
+    documentNumber: '',
+    phone: '',
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +66,7 @@ export default function Registro() {
   }
 
   return (
-    <Screen title="Cuenta de paciente" subtitle={params.desde === AuthFrom.Solicitud ? 'Dejamos cargados el documento, el nombre y el teléfono de la solicitud. Elegí una contraseña para ver el turno.' : 'Entrá después con el documento. El teléfono va como +54 11 00000000.'}>
+    <Screen title="Cuenta de paciente" subtitle="Podés pedir turnos desde tu cuenta. Para ver tu historia clínica, el profesional verificará tu identidad y te entregará un código. El teléfono es obligatorio para contactarte por tus turnos.">
       <Field label="Nombre" value={form.firstName} onChangeText={set('firstName')} />
       <Field label="Apellido" value={form.lastName} onChangeText={set('lastName')} />
       <Field label="Documento" autoComplete="username" value={form.documentNumber} onChangeText={set('documentNumber')} />
@@ -80,7 +79,7 @@ export default function Registro() {
       <Button
         label="Ya tengo cuenta"
         tone="ghost"
-        onPress={() => router.push({ pathname: '/ingreso', params: { documento: form.documentNumber, desde: params.desde ?? '' } })}
+        onPress={() => router.push({ pathname: '/ingreso', params: { desde: params.desde ?? '' } })}
       />
     </Screen>
   );

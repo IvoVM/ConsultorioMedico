@@ -8,7 +8,7 @@ namespace ClinicaSaaS.Services;
 public class AuthService(
     ITenantUserStore users,
     IClientStore clients,
-    IBookingRequestStore requests,
+    IUnitOfWork unitOfWork,
     ITokenService tokens,
     ICurrentTenant tenant,
     IRefreshSessionStore sessions,
@@ -37,6 +37,13 @@ public class AuthService(
 
         var staff = employee is { IsActive: true } ? await users.FindByIdAsync(employee.UserId, ct) : null;
         var patient = client is { UserId: Guid patientId } && !IsPlaceholder(client.Email) ? await users.FindByIdAsync(patientId, ct) : null;
+        if (patient is null)
+        {
+            var pendingId = await users.Users.Where(u => u.PendingDocument == document.ToUpper() && u.Role == TenantRole.Patient)
+                .Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+            if (pendingId is Guid pending)
+                patient = await users.FindByIdAsync(pending, ct);
+        }
         if (patient is not null && (patient.Role != TenantRole.Patient || patient.Id == staff?.Id))
             patient = null;
 
@@ -53,8 +60,6 @@ public class AuthService(
 
         if (employee is { IsActive: false } && patient is null)
             throw new BusinessRuleException("Esta cuenta está dada de baja.");
-        if (employee is null && client is not null && patient is null)
-            throw new BusinessRuleException("Todavía no creaste la cuenta. Registrate con este documento para ver tus solicitudes.");
         throw new BusinessRuleException("El documento o la contraseña no coinciden.");
     }
 
@@ -64,10 +69,12 @@ public class AuthService(
     {
         var id = AccountId;
         var user = await users.Users.Where(u => u.Id == id)
-            .Select(u => new { u.Role, u.FirstName, u.LastName, u.PhoneNumber, u.ProfilePhoto })
+            .Select(u => new { u.Role, u.FirstName, u.LastName, u.PhoneNumber, u.PendingDocument, u.ProfilePhoto })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role == TenantRole.Patient)
         {
+            if (user.PendingDocument is string document)
+                return new(user.FirstName, user.LastName, document, user.PhoneNumber ?? "", user.ProfilePhoto);
             var client = await OwnClientAsync(ct);
             return new(client.FirstName, client.LastName, client.DocumentNumber, client.Phone, user.ProfilePhoto);
         }
@@ -89,10 +96,16 @@ public class AuthService(
         string? staffPhone = null;
         if (user.Role == TenantRole.Patient)
         {
-            var client = await OwnClientAsync(ct);
-            client.FirstName = first;
-            client.LastName = last;
-            client.Phone = PhoneRules.Require(command.Phone);
+            var phone = PhoneRules.Require(command.Phone);
+            if (await users.Users.AnyAsync(u => u.Id == id && u.PendingDocument != null, ct))
+                staffPhone = phone;
+            else
+            {
+                var client = await OwnClientAsync(ct);
+                client.FirstName = first;
+                client.LastName = last;
+                client.Phone = phone;
+            }
         }
         else
         {
@@ -144,6 +157,7 @@ public class AuthService(
         if (PasswordRules.Issue(password) is string issue)
             throw new BusinessRuleException(issue);
         await users.SetPasswordAsync(id, password, ct);
+        await sessions.RevokeUserAsync(id, ct);
         var user = await users.FindByIdAsync(id, ct)
             ?? throw new NotFoundException("Usuario no encontrado.");
         return await IssueAsync(user, ct);
@@ -159,74 +173,34 @@ public class AuthService(
             throw new BusinessRuleException("El documento no es válido.");
         PrivacyService.RequireAccepted(command.PrivacyVersion);
         var email = AccountEmail.ForPatient(document);
-        var existing = await clients.Clients
-            .Where(client => client.DocumentNumber == document || client.DocumentNumber.ToLower() == document.ToLower())
-            .Select(client => new { client.Id, client.UserId, Email = client.User != null ? client.User.Email : null })
-            .FirstOrDefaultAsync(ct);
-        if (existing is not null && existing.UserId is Guid && !IsPlaceholder(existing.Email))
-            throw new ConflictException("Ya hay una cuenta con ese documento. Entrá con el documento y la contraseña.");
-        if (await users.FindByEmailAsync(email, ct) is { } owner && (existing?.UserId is null || owner.Id != existing.UserId))
-            throw new ConflictException("Ya hay una cuenta con ese documento. Entrá con el documento y la contraseña.");
-
         var firstName = command.FirstName.Trim();
         var lastName = command.LastName.Trim();
         var phone = PhoneRules.Require(command.Phone);
-        TenantAccount user;
-        Guid clientId;
-        if (existing is not null && existing.UserId is Guid linkedUser)
+        return await unitOfWork.InTransactionAsync(async () =>
         {
-            await users.UpdateProfileAsync(linkedUser, firstName, lastName, email, TenantRole.Patient, ct);
-            await users.SetPasswordAsync(linkedUser, command.Password, ct);
-            var client = await clients.GetAsync(existing.Id, ct)
-                ?? throw new NotFoundException("Paciente no encontrado.");
-            client.FirstName = firstName;
-            client.LastName = lastName;
-            client.DocumentNumber = document;
-            client.Phone = phone;
-            await clients.SaveAsync(ct);
-            user = await users.FindByIdAsync(linkedUser, ct)
-                ?? throw new NotFoundException("Usuario no encontrado.");
-            clientId = existing.Id;
-        }
-        else if (existing is not null)
-        {
-            user = await users.CreateAsync(email, command.Password, firstName, lastName, TenantRole.Patient, false, ct);
-            var client = await clients.GetAsync(existing.Id, ct)
-                ?? throw new NotFoundException("Paciente no encontrado.");
-            client.UserId = user.Id;
-            client.FirstName = firstName;
-            client.LastName = lastName;
-            client.DocumentNumber = document;
-            client.Phone = phone;
-            await clients.SaveAsync(ct);
-            clientId = existing.Id;
-        }
-        else
-        {
-            user = await users.CreateAsync(
-                email,
-                command.Password,
-                command.FirstName.Trim(),
-                command.LastName.Trim(),
-                TenantRole.Patient,
-                false,
-                ct);
-            var client = await clients.AddAsync(new Client
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                FirstName = command.FirstName.Trim(),
-                LastName = command.LastName.Trim(),
-                DocumentNumber = document,
-                Phone = PhoneRules.Require(command.Phone)
-            }, ct);
-            clientId = client.Id;
-        }
+            var existing = await clients.Clients
+                .Where(c => c.DocumentNumber.ToLower() == document.ToLower())
+                .Select(c => new { c.UserId, Email = c.User != null ? c.User.Email : null })
+                .FirstOrDefaultAsync(ct);
+            if ((existing?.UserId != null && !IsPlaceholder(existing.Email)) ||
+                await users.FindByEmailAsync(email, ct) is not null ||
+                await users.Users.AnyAsync(u => u.PendingDocument == document.ToUpper(), ct))
+                throw new ConflictException("Ya hay una cuenta con ese documento. Ingresá o consultá en recepción.");
 
-        await requests.LinkDocumentAsync(document, clientId, ct);
-        await privacy.RecordAsync(document, clientId, ConsentChannel.SignUp, ct);
-        await audit.RecordAsync(user.Id, "registro", "Paciente", user.Id.ToString(), email, ct);
-        return await IssueAsync(user, ct);
+            var user = await users.CreateAsync(email, command.Password, firstName, lastName, TenantRole.Patient, false, ct);
+            await users.SetPendingDocumentAsync(user.Id, document, phone, ct);
+            // The account holds its own declarations. Never replace an existing contact or claim prior visits here.
+            if (existing is null)
+                await clients.AddAsync(new Client
+                {
+                    Id = Guid.NewGuid(), FirstName = firstName, LastName = lastName,
+                    DocumentNumber = document, Phone = phone
+                }, ct);
+
+            await privacy.RecordAsync(document, null, ConsentChannel.SignUp, ct, user.Id);
+            await audit.RecordAsync(user.Id, "registro", "Paciente", user.Id.ToString(), null, ct);
+            return await IssueAsync(user, ct);
+        }, ct);
     }
 
     public async Task<IssuedSession> RefreshAsync(string? rawToken, CancellationToken ct)
@@ -242,7 +216,7 @@ public class AuthService(
 
     public Task LogoutAsync(string? rawToken, CancellationToken ct) => sessions.RevokeAsync(rawToken, ct);
 
-    private static bool IsPlaceholder(string? email) =>
+    internal static bool IsPlaceholder(string? email) =>
         email is not null && email.StartsWith("solicitud.", StringComparison.OrdinalIgnoreCase) && email.EndsWith("@pacientes.local", StringComparison.OrdinalIgnoreCase);
 
     private async Task<bool> IsInactiveEmployeeAsync(Guid userId, CancellationToken ct)

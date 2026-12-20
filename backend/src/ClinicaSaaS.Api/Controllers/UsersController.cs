@@ -15,6 +15,7 @@ public class UsersController(UsersService users) : ApiController
         Run(() => users.ListAsync(query, ct));
 
     [HttpPost("{id:guid}/reiniciar-clave")]
-    public Task<IActionResult> ResetPassword(Guid id, CancellationToken ct) =>
-        Run(() => users.ResetPasswordAsync(id, ct));
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> ResetPassword(Guid id, ResetAccessCommand command, CancellationToken ct) =>
+        Run(() => users.ResetPasswordAsync(id, command, ct));
 }

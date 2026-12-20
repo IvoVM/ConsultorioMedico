@@ -6,4 +6,5 @@ export enum ClinicalAccessAction {
   Amend = 'Amend',
   Attachment = 'Attachment',
   Emergency = 'Emergency',
+  OpenHistory = 'OpenHistory',
 }

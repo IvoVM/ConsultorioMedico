@@ -177,7 +177,8 @@ public enum ClinicalAccessAction
     Amend,
     Attachment,
     // A professional who does not treat the patient opened the record in an emergency, giving the reason.
-    Emergency
+    Emergency,
+    OpenHistory
 }
 
 // What a person agreed to: the clinic's privacy notice, or (as told by the patient) being their emergency contact.

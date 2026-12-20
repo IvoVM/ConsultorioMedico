@@ -135,7 +135,7 @@ export type PatientCard = {
 };
 export type MedicalRecord = {
   patientId: string;
-  historyNumber: number;
+  historyNumber: number | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -228,6 +228,7 @@ export async function request<T>(path: string, init: RequestInit = {}, auth = tr
 async function sessionFrom(response: Response) {
   const body = (await response.json()) as TokenDto;
   if (!response.ok) throw new ApiError((body as { error?: string }).error ?? 'No se pudo ingresar.', response.status);
+  if (body.mustChangePassword) return { temporary: true as const, token: body.token };
   const refresh = response.headers.get('x-refresh-token');
   if (!refresh) throw new ApiError('La API no devolvió la sesión. Reiniciá el servidor.');
   const session: Session = { token: body.token, refresh, role: body.role, name: body.name, email: body.email };
@@ -240,6 +241,15 @@ export async function login(documentNumber: string, password: string, account?: 
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ documentNumber, password, account }),
+  });
+  return sessionFrom(response);
+}
+
+export async function changeTemporaryPassword(token: string, password: string) {
+  const response = await fetch(apiUrl + '/api/cuenta/clave', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ password }),
   });
   return sessionFrom(response);
 }
@@ -274,6 +284,10 @@ const query = (params: Record<string, string | undefined>) => {
   const text = search.toString();
   return text ? `?${text}` : '';
 };
+
+export type HistoryStatus = { opened: boolean; linked: boolean; name?: string; documentNumber?: string; birthDate?: string };
+export type Activation = { code: string; expiresAt: string };
+type VerifyPatient = { patientId: string; documentNumber: string; identityVerified: boolean };
 
 export const api = {
   clinic: () => request<Clinic>('/api/clinica', {}, false),
@@ -317,7 +331,7 @@ export const api = {
     insurerId?: string | null;
     memberNumber?: string | null;
     privacyVersion: string | null;
-  }) => request<BookingRequest>('/api/solicitudes', { method: 'POST', body: JSON.stringify(body) }, false),
+  }) => request<BookingRequest>('/api/solicitudes', { method: 'POST', body: JSON.stringify(body) }),
   myRequests: () => request<BookingRequest[]>('/api/solicitudes/mias'),
   book: (body: { patientId?: string | null; professionalId: string; locationId: string; appointmentTypeId: string; start: string; visitReason?: string | null }) =>
     request<Appointment>('/api/turnos', { method: 'POST', body: JSON.stringify(body) }),
@@ -337,6 +351,11 @@ export const api = {
     request<Encounter>('/api/encuentros', { method: 'POST', body: JSON.stringify(body) }),
   signEncounter: (id: string, password: string) =>
     request<ClinicalEntry>(`/api/encuentros/${id}/firmar`, { method: 'POST', body: JSON.stringify({ password }) }),
+  historyStatus: (patientId?: string) => request<HistoryStatus>('/api/historia/estado' + query({ patientId })),
+  openHistory: (body: VerifyPatient & { confirmCreation: boolean; emergencyReason?: string }) =>
+    request<number>('/api/historia/abrir', { method: 'POST', body: JSON.stringify(body) }),
+  issueActivation: (body: VerifyPatient) => request<Activation>('/api/historia/codigo', { method: 'POST', body: JSON.stringify(body) }),
+  activateHistory: (code: string) => request<void>('/api/historia/activar', { method: 'POST', body: JSON.stringify({ code }) }),
   history: (patientId?: string, specialtyId?: string) => request<History>(`/api/historia${query({ patientId, specialtyId })}`),
   searchPatients: (q: string) => request<PatientCard[]>(`/api/pacientes${query({ q })}`),
   createPatient: (body: { patientInformed: boolean; firstName: string; lastName: string; documentNumber: string; birthDate: string; phone: string; healthInsurance?: string; memberNumber?: string; emergencyContact?: string; emergencyPhone?: string }) =>

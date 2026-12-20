@@ -9,6 +9,8 @@ public class TenantUser : IdentityUser<Guid>
     public string LastName { get; set; } = "";
     public TenantRole Role { get; set; }
     public byte[]? ProfilePhoto { get; set; }
+    // A claimed document is a login identifier, never a right to read a client file.
+    public string? PendingDocument { get; set; }
     public bool MustChangePassword { get; set; }
     public string Name => $"{FirstName} {LastName}".Trim();
 

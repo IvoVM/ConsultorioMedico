@@ -15,70 +15,72 @@ public class MedicalRecordsService(
     ITenantUserStore users,
     ICurrentUser currentUser,
     IAuditStore audit,
+    IUnitOfWork unitOfWork,
     IValidator<SaveMedicalRecordCommand> validator,
     IValidator<CreatePatientCommand> createValidator,
     PrivacyService privacy,
     TimeProvider clock)
 {
-    public async Task<CreatedPatientDto> CreateAsync(CreatePatientCommand command, CancellationToken ct)
-    {
-        var result = await createValidator.ValidateAsync(command, ct);
-        if (!result.IsValid)
-            throw new ValidationException(result.Errors);
-
-        var document = DocumentRules.Normalize(command.DocumentNumber);
-        if (!DocumentRules.IsValid(document))
-            throw new BusinessRuleException("El documento no es válido.");
-        PrivacyService.RequireInformed(command.PatientInformed);
-        var hasContact = Clean(command.EmergencyContact) is not null || PhoneRules.Optional(command.EmergencyPhone) is not null;
-        if (hasContact)
-            PrivacyService.RequireContactAgreed(command.EmergencyContactAgreed);
-        var email = AccountEmail.ForPatient(document);
-        if (await clients.Clients.AnyAsync(c => c.DocumentNumber.ToLower() == document.ToLower(), ct))
-            throw new ConflictException("Ya hay un paciente con ese documento.");
-        if (await users.FindByEmailAsync(email, ct) is not null)
-            throw new ConflictException("Ya hay una cuenta con ese documento.");
-
-        var password = TemporaryPassword.Generate();
-        var account = await users.CreateAsync(
-            email,
-            password,
-            command.FirstName.Trim(),
-            command.LastName.Trim(),
-            TenantRole.Patient,
-            true,
-            ct);
-        var client = await clients.AddAsync(new Client
+    public Task<CreatedPatientDto> CreateAsync(CreatePatientCommand command, CancellationToken ct) =>
+        unitOfWork.InTransactionAsync(async () =>
         {
-            Id = Guid.NewGuid(),
-            UserId = account.Id,
-            FirstName = command.FirstName.Trim(),
-            LastName = command.LastName.Trim(),
-            DocumentNumber = document,
-            BirthDate = command.BirthDate,
-            Phone = PhoneRules.Require(command.Phone)
+            var result = await createValidator.ValidateAsync(command, ct);
+            if (!result.IsValid)
+                throw new ValidationException(result.Errors);
+
+            var document = DocumentRules.Normalize(command.DocumentNumber);
+            if (!DocumentRules.IsValid(document))
+                throw new BusinessRuleException("El documento no es válido.");
+            PrivacyService.RequireInformed(command.PatientInformed);
+            var hasContact = Clean(command.EmergencyContact) is not null || PhoneRules.Optional(command.EmergencyPhone) is not null;
+            if (hasContact)
+                PrivacyService.RequireContactAgreed(command.EmergencyContactAgreed);
+            var email = AccountEmail.ForPatient(document);
+            if (await clients.Clients.AnyAsync(c => c.DocumentNumber.ToLower() == document.ToLower(), ct))
+                throw new ConflictException("Ya hay un paciente con ese documento.");
+            if (await users.FindByEmailAsync(email, ct) is not null)
+                throw new ConflictException("Ya hay una cuenta con ese documento.");
+
+            var password = TemporaryPassword.Generate();
+            var account = await users.CreateAsync(
+                email,
+                password,
+                command.FirstName.Trim(),
+                command.LastName.Trim(),
+                TenantRole.Patient,
+                true,
+                ct);
+            await users.SetPendingDocumentAsync(account.Id, document, PhoneRules.Require(command.Phone), ct);
+            var client = await clients.AddAsync(new Client
+            {
+                Id = Guid.NewGuid(),
+                FirstName = command.FirstName.Trim(),
+                LastName = command.LastName.Trim(),
+                DocumentNumber = document,
+                BirthDate = command.BirthDate,
+                Phone = PhoneRules.Require(command.Phone)
+            }, ct);
+
+            var record = new MedicalRecord
+            {
+                Id = Guid.NewGuid(),
+                ClientId = client.Id,
+                HealthInsurance = Clean(command.HealthInsurance),
+                MemberNumber = Clean(command.MemberNumber),
+                EmergencyContact = Clean(command.EmergencyContact),
+                EmergencyPhone = PhoneRules.Optional(command.EmergencyPhone),
+                EmergencyContactAgreedAt = hasContact ? clock.GetUtcNow() : null,
+                UpdatedAt = clock.GetUtcNow(),
+                UpdatedBy = currentUser.Id
+            };
+            records.Add(record);
+            await records.SaveAsync(ct);
+            if (hasContact)
+                await privacy.RecordAsync(ConsentKind.EmergencyContact, document, client.Id, ConsentChannel.FrontDesk, ct);
+            await privacy.RecordAsync(document, client.Id, ConsentChannel.FrontDesk, ct);
+            await audit.RecordAsync(currentUser.Id, "alta", "Paciente", client.Id.ToString(), email, ct);
+            return new CreatedPatientDto(await GetAsync(client.Id, ct), password);
         }, ct);
-
-        var record = new MedicalRecord
-        {
-            Id = Guid.NewGuid(),
-            ClientId = client.Id,
-            HealthInsurance = Clean(command.HealthInsurance),
-            MemberNumber = Clean(command.MemberNumber),
-            EmergencyContact = Clean(command.EmergencyContact),
-            EmergencyPhone = PhoneRules.Optional(command.EmergencyPhone),
-            EmergencyContactAgreedAt = hasContact ? clock.GetUtcNow() : null,
-            UpdatedAt = clock.GetUtcNow(),
-            UpdatedBy = currentUser.Id
-        };
-        records.Add(record);
-        await records.SaveAsync(ct);
-        if (hasContact)
-            await privacy.RecordAsync(ConsentKind.EmergencyContact, document, client.Id, ConsentChannel.FrontDesk, ct);
-        await privacy.RecordAsync(document, client.Id, ConsentChannel.FrontDesk, ct);
-        await audit.RecordAsync(currentUser.Id, "alta", "Paciente", client.Id.ToString(), email, ct);
-        return new CreatedPatientDto(await GetAsync(client.Id, ct), password);
-    }
 
     public async Task<PatientLookupDto> FindAsync(Guid patientId, CancellationToken ct)
     {
@@ -211,58 +213,71 @@ public class MedicalRecordsService(
         await clients.Clients.Where(c => c.Id == patientId).ToMedicalRecordDtos().FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Paciente no encontrado.");
 
-    public async Task<MedicalRecordDto> SaveAsync(Guid patientId, SaveMedicalRecordCommand command, CancellationToken ct)
-    {
-        var result = await validator.ValidateAsync(command, ct);
-        if (!result.IsValid)
-            throw new ValidationException(result.Errors);
-
-        var document = DocumentRules.Normalize(command.DocumentNumber);
-        if (!DocumentRules.IsValid(document))
-            throw new BusinessRuleException("El documento no es válido.");
-        if (await clients.Clients.AnyAsync(c => c.Id != patientId && c.DocumentNumber.ToLower() == document.ToLower(), ct))
-            throw new ConflictException("Ya hay un paciente con ese documento.");
-
-        var client = await clients.GetAsync(patientId, ct) ?? throw new NotFoundException("Paciente no encontrado.");
-        client.FirstName = command.FirstName.Trim();
-        client.LastName = command.LastName.Trim();
-        client.DocumentNumber = document;
-        client.BirthDate = command.BirthDate;
-        client.Phone = PhoneRules.Require(command.Phone);
-
-        var record = await records.GetByClientAsync(patientId, ct);
-        if (record is null)
+    public Task<MedicalRecordDto> SaveAsync(Guid patientId, SaveMedicalRecordCommand command, CancellationToken ct) =>
+        unitOfWork.InTransactionAsync(async () =>
         {
-            record = new MedicalRecord { Id = Guid.NewGuid(), ClientId = patientId };
-            records.Add(record);
-        }
-        record.HealthInsurance = Clean(command.HealthInsurance);
-        record.MemberNumber = Clean(command.MemberNumber);
-        var contact = Clean(command.EmergencyContact);
-        var contactPhone = PhoneRules.Optional(command.EmergencyPhone);
-        var contactChanged = contact != record.EmergencyContact || contactPhone != record.EmergencyPhone;
-        var agreedNow = false;
-        if (contact is null && contactPhone is null)
-            record.EmergencyContactAgreedAt = null;
-        else if (contactChanged || command.EmergencyContactAgreed)
-        {
-            PrivacyService.RequireContactAgreed(command.EmergencyContactAgreed);
-            record.EmergencyContactAgreedAt = clock.GetUtcNow();
-            agreedNow = true;
-        }
-        record.EmergencyContact = contact;
-        record.EmergencyPhone = contactPhone;
-        record.UpdatedAt = clock.GetUtcNow();
-        record.UpdatedBy = currentUser.Id;
-        await records.SaveAsync(ct);
-        if (agreedNow)
-            await privacy.RecordAsync(ConsentKind.EmergencyContact, document, client.Id, ConsentChannel.FrontDesk, ct);
+            var result = await validator.ValidateAsync(command, ct);
+            if (!result.IsValid)
+                throw new ValidationException(result.Errors);
 
-        if (client.UserId is Guid userId)
-            await users.UpdateNameAsync(userId, command.FirstName.Trim(), command.LastName.Trim(), ct);
-        await audit.RecordAsync(currentUser.Id, "ficha", "Paciente", record.Id.ToString(), client.Id.ToString(), ct);
-        return await GetAsync(patientId, ct);
-    }
+            var document = DocumentRules.Normalize(command.DocumentNumber);
+            if (!DocumentRules.IsValid(document))
+                throw new BusinessRuleException("El documento no es válido.");
+            if (await clients.Clients.AnyAsync(c => c.Id != patientId && c.DocumentNumber.ToLower() == document.ToLower(), ct))
+                throw new ConflictException("Ya hay un paciente con ese documento.");
+
+            var client = await clients.LockAsync(patientId, ct);
+            if (!string.Equals(document, client.DocumentNumber, StringComparison.OrdinalIgnoreCase))
+            {
+                client.ClearActivation();
+                client.IdentityVerifiedAt = null;
+                client.IdentityVerifiedBy = null;
+                if (client.UserId is Guid linked)
+                {
+                    await users.SetPendingDocumentAsync(linked, client.DocumentNumber, client.Phone, ct);
+                    client.UserId = null;
+                }
+                await audit.RecordAsync(currentUser.Id, "cambio de documento", "Paciente", patientId.ToString(), "Requiere nueva verificación", ct);
+            }
+            client.FirstName = command.FirstName.Trim();
+            client.LastName = command.LastName.Trim();
+            client.DocumentNumber = document;
+            client.BirthDate = command.BirthDate;
+            client.Phone = PhoneRules.Require(command.Phone);
+
+            var record = await records.GetByClientAsync(patientId, ct);
+            if (record is null)
+            {
+                record = new MedicalRecord { Id = Guid.NewGuid(), ClientId = patientId };
+                records.Add(record);
+            }
+            record.HealthInsurance = Clean(command.HealthInsurance);
+            record.MemberNumber = Clean(command.MemberNumber);
+            var contact = Clean(command.EmergencyContact);
+            var contactPhone = PhoneRules.Optional(command.EmergencyPhone);
+            var contactChanged = contact != record.EmergencyContact || contactPhone != record.EmergencyPhone;
+            var agreedNow = false;
+            if (contact is null && contactPhone is null)
+                record.EmergencyContactAgreedAt = null;
+            else if (contactChanged || command.EmergencyContactAgreed)
+            {
+                PrivacyService.RequireContactAgreed(command.EmergencyContactAgreed);
+                record.EmergencyContactAgreedAt = clock.GetUtcNow();
+                agreedNow = true;
+            }
+            record.EmergencyContact = contact;
+            record.EmergencyPhone = contactPhone;
+            record.UpdatedAt = clock.GetUtcNow();
+            record.UpdatedBy = currentUser.Id;
+            await records.SaveAsync(ct);
+            if (agreedNow)
+                await privacy.RecordAsync(ConsentKind.EmergencyContact, document, client.Id, ConsentChannel.FrontDesk, ct);
+
+            if (client.UserId is Guid userId)
+                await users.UpdateNameAsync(userId, command.FirstName.Trim(), command.LastName.Trim(), ct);
+            await audit.RecordAsync(currentUser.Id, "ficha", "Paciente", record.Id.ToString(), client.Id.ToString(), ct);
+            return await GetAsync(patientId, ct);
+        }, ct);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

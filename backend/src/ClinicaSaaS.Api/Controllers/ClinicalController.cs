@@ -13,6 +13,27 @@ namespace ClinicaSaaS.Api.Controllers;
 [Route("api")]
 public class ClinicalController(ClinicalService clinical) : ApiController
 {
+    [Authorize(Roles = $"{AppRoles.Doctor},{AppRoles.Patient}")]
+    [HttpGet("historia/estado")]
+    public Task<IActionResult> Status([FromQuery] Guid? patientId, CancellationToken ct) =>
+        Run(() => clinical.HistoryStatusAsync(patientId, ct));
+
+    [Authorize(Roles = AppRoles.Doctor)]
+    [HttpPost("historia/abrir")]
+    public Task<IActionResult> Open(OpenHistoryCommand command, CancellationToken ct) =>
+        Run(() => clinical.OpenHistoryAsync(command, ct));
+
+    [Authorize(Roles = AppRoles.Doctor)]
+    [HttpPost("historia/codigo")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> IssueActivation(IssueActivationCommand command, CancellationToken ct) =>
+        Run(() => clinical.IssueActivationAsync(command, ct));
+
+    [Authorize(Roles = AppRoles.Patient)]
+    [HttpPost("historia/activar")]
+    public Task<IActionResult> Activate(ActivateHistoryCommand command, CancellationToken ct) =>
+        Run(() => clinical.ActivateHistoryAsync(command, ct));
+
     [Authorize(Roles = $"{AppRoles.Doctor},{AppRoles.TenantAdmin}")]
     [HttpGet("diagnosticos")]
     public Task<IActionResult> Diagnoses([FromQuery] string? q, CancellationToken ct) => Run(() => clinical.DiagnosesAsync(q, ct));

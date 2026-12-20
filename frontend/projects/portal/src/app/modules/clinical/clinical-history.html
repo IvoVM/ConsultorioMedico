@@ -12,6 +12,11 @@
     <ui-button type="submit" [loading]="opening()">Abrir la historia</ui-button>
   </form>
 }
+@if (access(); as state) {
+  @if (!state.linked) {
+    <app-history-access [status]="state" [patientId]="isDoctor() ? patientId : ''" (changed)="load()" />
+  }
+}
 @if (notice()) { <p class="mb-4 text-sm text-ink/70" role="status">{{ notice() }}</p> }
 @if (loading() && !history()) {
   <ui-skeleton [framed]="false" [count]="3" height="6rem" label="Cargando historia" />

@@ -77,13 +77,10 @@ export function BookScreen() {
         setTypes(nextTypes);
         setLocationIds(locations.filter((item) => item.isActive).map((item) => item.id));
         if (current?.role === TenantRole.Patient) {
-          const history = await api.history().catch(() => null);
-          if (!history) return;
-          const parts = history.patient.name.trim().split(/\s+/);
-          const first = parts[0] ?? '';
-          const last = parts.slice(1).join(' ');
-          const document = history.patient.documentNumber;
-          const nextPhone = formatPhone(history.patient.phone) ?? history.patient.phone;
+          const profile = await api.profile().catch(() => null);
+          if (!profile) return;
+          const { firstName: first, lastName: last, documentNumber: document } = profile;
+          const nextPhone = formatPhone(profile.phone) ?? profile.phone;
           setFirstName(first);
           setLastName(last);
           setDocumentNumber(document);
@@ -353,12 +350,12 @@ export function BookScreen() {
       : 'Es para ver a un profesional. Después podés tomar el turno más próximo o elegir el día.'
     : step === Step.Day ? 'Solo aparecen los días con un horario libre.'
       : step === Step.Time ? `${specialtyName}. Elegí un horario.`
-        : step === Step.Data ? 'Nombre, apellido, documento y teléfono. Con el documento vas a poder ver esta solicitud.'
+        : step === Step.Data ? 'Nombre, apellido, documento y teléfono. La secretaría necesita tu teléfono para contactarte sobre el turno.'
           : step === Step.Coverage ? (insurers.length ? 'Si no tenés, el turno queda como particular.' : 'Este profesional atiende como particular.')
             : step === Step.Review ? 'Al enviarla, la secretaría confirma el turno.'
               : current
-                ? 'La secretaría puede contactarte para confirmar el turno. También lo vas a ver en Mis turnos.'
-                : 'La secretaría puede contactarte para confirmar el turno. Si querés ver el estado del turno y tu información personal, podés crear una cuenta.';
+                ? 'La secretaría puede contactarte para confirmar el turno. Seguí tu solicitud en Mis turnos.'
+                : 'La secretaría puede contactarte para confirmar el turno. Para ver tus turnos, vinculá tu cuenta en el consultorio.';
 
   const cells = useMemo(() => monthCells(year, month, openDays), [year, month, openDays]);
   const today = new Date();
@@ -471,8 +468,8 @@ export function BookScreen() {
           {step === Step.Done ? (
             current ? <Button label="Volver al inicio" onPress={() => router.replace('/(tabs)/panel')} /> : (
               <Button
-                label="Crear cuenta y ver el turno"
-                onPress={() => router.push({ pathname: '/registro', params: { documento: documentNumber, nombre: firstName, apellido: lastName, telefono: phone, desde: AuthFrom.Solicitud } })}
+                label="Crear cuenta"
+                onPress={() => router.push({ pathname: '/registro', params: { desde: AuthFrom.Solicitud } })}
               />
             )
           ) : null}

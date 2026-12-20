@@ -61,47 +61,54 @@
     } @else {
       @if (notice()) { <p class="text-sm text-ink/70" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
-      <ui-field label="Evolución"><textarea name="note" rows="5" maxlength="4000" [(ngModel)]="note"></textarea></ui-field>
-      <ui-field label="Indicaciones y tratamiento">
-        <textarea name="plan" rows="3" maxlength="4000" placeholder="Medicación indicada, estudios pedidos, controles" [(ngModel)]="plan"></textarea>
-      </ui-field>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <ui-field label="Tensión arterial"><input name="bloodPressure" maxlength="20" placeholder="120/80" [(ngModel)]="bloodPressure" /></ui-field>
-        <ui-field label="Frecuencia cardíaca"><input name="heartRate" type="number" min="20" max="300" [(ngModel)]="heartRate" /></ui-field>
-        <ui-field label="Temperatura (°C)"><input name="temperature" type="number" step="0.1" min="30" max="45" [(ngModel)]="temperature" /></ui-field>
-        <ui-field label="Peso (kg)"><input name="weightKg" type="number" step="0.1" min="0.3" max="400" [(ngModel)]="weightKg" /></ui-field>
-      </div>
-      <div class="grid gap-2">
-        <ui-field label="Diagnósticos (CIE-10)">
-          <input name="diagnosisSearch" placeholder="Buscá por código o nombre" autocomplete="off" [(ngModel)]="search" (ngModelChange)="findDiagnoses()" />
+      @if (access(); as state) {
+        @if (!state.linked) {
+          <app-history-access [status]="state" [patientId]="current.patientId" (changed)="refreshVisit()" />
+        }
+      }
+      @if (access()?.opened) {
+        <ui-field label="Evolución"><textarea name="note" rows="5" maxlength="4000" [(ngModel)]="note"></textarea></ui-field>
+        <ui-field label="Indicaciones y tratamiento">
+          <textarea name="plan" rows="3" maxlength="4000" placeholder="Medicación indicada, estudios pedidos, controles" [(ngModel)]="plan"></textarea>
         </ui-field>
-        @if (matches().length) {
-          <ul class="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-rule bg-white p-1" aria-label="Diagnósticos encontrados">
-            @for (item of matches(); track item.id) {
-              <li>
-                <button type="button" class="w-full cursor-pointer rounded px-2 py-1.5 text-left text-sm hover:bg-mist" (click)="addDiagnosis(item)">
-                  <strong class="tabular-nums">{{ item.code }}</strong> {{ item.name }}
-                </button>
-              </li>
-            }
-          </ul>
-        }
-        @if (chosen().length) {
-          <ul class="flex flex-wrap gap-2" aria-label="Diagnósticos elegidos">
-            @for (item of chosen(); track item.id) {
-              <li class="inline-flex items-center gap-2 rounded-full bg-clinic-wash px-3 py-1 text-sm">
-                {{ item.code }} {{ item.name }}
-                <button type="button" class="cursor-pointer text-ink/60" [attr.aria-label]="'Quitar ' + item.code" (click)="removeDiagnosis(item.id)">×</button>
-              </li>
-            }
-          </ul>
-        }
-      </div>
-      <p class="text-sm text-ink/70">Las recetas no se emiten desde el sistema por ahora. Lo indicado queda en la historia dentro de las indicaciones.</p>
-      <div class="flex flex-wrap gap-2">
-        <ui-button type="submit" variant="ghost" [loading]="saving()">Guardar borrador</ui-button>
-        <ui-button type="button" [loading]="saving() && !asking()" (click)="askSignature()">Firmar y cerrar</ui-button>
-      </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ui-field label="Tensión arterial"><input name="bloodPressure" maxlength="20" placeholder="120/80" [(ngModel)]="bloodPressure" /></ui-field>
+          <ui-field label="Frecuencia cardíaca"><input name="heartRate" type="number" min="20" max="300" [(ngModel)]="heartRate" /></ui-field>
+          <ui-field label="Temperatura (°C)"><input name="temperature" type="number" step="0.1" min="30" max="45" [(ngModel)]="temperature" /></ui-field>
+          <ui-field label="Peso (kg)"><input name="weightKg" type="number" step="0.1" min="0.3" max="400" [(ngModel)]="weightKg" /></ui-field>
+        </div>
+        <div class="grid gap-2">
+          <ui-field label="Diagnósticos (CIE-10)">
+            <input name="diagnosisSearch" placeholder="Buscá por código o nombre" autocomplete="off" [(ngModel)]="search" (ngModelChange)="findDiagnoses()" />
+          </ui-field>
+          @if (matches().length) {
+            <ul class="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-rule bg-white p-1" aria-label="Diagnósticos encontrados">
+              @for (item of matches(); track item.id) {
+                <li>
+                  <button type="button" class="w-full cursor-pointer rounded px-2 py-1.5 text-left text-sm hover:bg-mist" (click)="addDiagnosis(item)">
+                    <strong class="tabular-nums">{{ item.code }}</strong> {{ item.name }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+          @if (chosen().length) {
+            <ul class="flex flex-wrap gap-2" aria-label="Diagnósticos elegidos">
+              @for (item of chosen(); track item.id) {
+                <li class="inline-flex items-center gap-2 rounded-full bg-clinic-wash px-3 py-1 text-sm">
+                  {{ item.code }} {{ item.name }}
+                  <button type="button" class="cursor-pointer text-ink/60" [attr.aria-label]="'Quitar ' + item.code" (click)="removeDiagnosis(item.id)">×</button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+        <p class="text-sm text-ink/70">Las recetas no se emiten desde el sistema por ahora. Lo indicado queda en la historia dentro de las indicaciones.</p>
+        <div class="flex flex-wrap gap-2">
+          <ui-button type="submit" variant="ghost" [loading]="saving()">Guardar borrador</ui-button>
+          <ui-button type="button" [loading]="saving() && !asking()" (click)="askSignature()">Firmar y cerrar</ui-button>
+        </div>
+      }
     }
   </form>
 }

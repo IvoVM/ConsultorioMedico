@@ -309,6 +309,9 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
 
+                    b.Property<Guid?>("RequestedById")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("SpecialtyId")
                         .HasColumnType("uuid");
 
@@ -343,6 +346,8 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                     b.HasIndex("LocationId");
 
                     b.HasIndex("ProfessionalId");
+
+                    b.HasIndex("RequestedById");
 
                     b.HasIndex("SpecialtyId");
 
@@ -534,10 +539,21 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ActivationAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ActivationExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ActivationHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
 
                     b.Property<string>("DocumentNumber")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -547,10 +563,20 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
-                    b.Property<int>("HistoryNumber")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValueSql("nextval('\"HistoryNumbers\"')");
+                    b.Property<int?>("HistoryNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("HistoryOpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("HistoryOpenedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("IdentityVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IdentityVerifiedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -563,6 +589,7 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("character varying(30)");
 
                     b.Property<Guid?>("UserId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1885,6 +1912,10 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
 
+                    b.Property<string>("PendingDocument")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("PhoneNumber")
                         .HasColumnType("text");
 
@@ -1917,6 +1948,9 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
+
+                    b.HasIndex("PendingDocument")
+                        .IsUnique();
 
                     b.ToTable("Users", (string)null);
                 });

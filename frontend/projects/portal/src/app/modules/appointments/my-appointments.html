@@ -7,7 +7,10 @@
     <p class="mb-6 max-w-prose text-ink/75">Los turnos que se cancelaron y las solicitudes que la secretaría no confirmó. Ya no ocupan un horario.</p>
   } @else {
     <h2 class="mb-2 font-serif text-3xl tracking-tight">Historial de turnos</h2>
-    <p class="mb-6 max-w-prose text-ink/75">La secretaría confirma cada solicitud. Cuando lo hace, el turno queda asociado a tu documento: recordá llevarlo al consultorio.</p>
+    <p class="mb-6 max-w-prose text-ink/75">La secretaría confirma cada solicitud. Recordá llevar tu documento al consultorio.</p>
+    @if (pendingLink()) {
+      <p class="mb-5 rounded-lg bg-clinic-wash p-4 text-sm">Podés consultar las solicitudes que hagas desde esta cuenta. Para ver turnos anteriores y tu historia clínica, <a class="text-link" [routerLink]="route.Historia">ingresá el código del profesional</a>.</p>
+    }
     <ui-tabs class="mb-5" label="Historial de turnos" [tabs]="tabs()" [(active)]="tab" />
   }
   @if (requests().length || appointments().length) {
@@ -134,7 +137,7 @@
 }
 <ui-modal [open]="reasonFor() !== null" title="No se confirmó el turno" (closed)="reasonFor.set(null)">
   <p class="max-w-prose leading-relaxed">{{ reasonFor()?.rejectionReason || 'La secretaría no dejó un motivo.' }}</p>
-  <p class="mt-3 max-w-prose leading-relaxed text-ink/75">Podés pedir otro turno. Cuando la secretaría lo confirme, queda asociado a tu documento: recordá llevarlo al consultorio.</p>
+  <p class="mt-3 max-w-prose leading-relaxed text-ink/75">Podés pedir otro turno. Recordá llevar tu documento al consultorio.</p>
   <div uiModalFooter class="flex flex-wrap gap-3">
     <a class="action-link" [routerLink]="route.Reservar" (click)="reasonFor.set(null)">Pedir otro turno</a>
   </div>

@@ -38,9 +38,7 @@ public class DemoDataSeeder(TenantDbContext db, UserManager<TenantUser> users)
         var elena = await AccountAsync("elena.vazquez@demo.local", "Elena", "Vázquez", TenantRole.Doctor, "MN 22810", pediatriaId, ct);
         var julian = await AccountAsync("julian.costa@demo.local", "Julián", "Costa", TenantRole.Doctor, "MN 33402", traumaId, ct);
         var sofia = await AccountAsync("sofia.herrera@demo.local", "Sofía", "Herrera", TenantRole.Doctor, "MN 19077", cardioId, ct);
-        var anaUser = await users.FindByEmailAsync("paciente@demo.local")
-            ?? throw new InvalidOperationException("Falta la paciente de demostración.");
-        var ana = await db.Clients.FirstAsync(c => c.UserId == anaUser.Id, ct);
+        var ana = await PatientAsync("paciente@demo.local", "Ana", "Pérez", "30111222", new DateOnly(1990, 4, 12), "1112345678", ct);
         var bruno = await PatientAsync("bruno.diaz@demo.local", "Bruno", "Díaz", "28441990", new DateOnly(1985, 11, 3), "1155550101", ct);
         var camila = await PatientAsync("camila.ortiz@demo.local", "Camila", "Ortiz", "45667801", new DateOnly(2016, 7, 22), "1166660202", ct);
         var diego = await PatientAsync("diego.fernandez@demo.local", "Diego", "Fernández", "25990112", new DateOnly(1978, 2, 14), "1177770303", ct);
@@ -260,6 +258,7 @@ public class DemoDataSeeder(TenantDbContext db, UserManager<TenantUser> users)
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            HistoryNumber = await new ClientStore(db).NextHistoryNumberAsync(ct),
             FirstName = firstName,
             LastName = lastName,
             DocumentNumber = document,

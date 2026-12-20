@@ -11,8 +11,22 @@ public class Client
     public string DocumentNumber { get; set; } = "";
     public DateOnly BirthDate { get; set; }
     public string Phone { get; set; } = "";
-    // The single clinical record number the patient is told (Ley 26.529, art. 17). The database hands it out.
-    public int HistoryNumber { get; set; }
+    // A registration or booking creates an administrative file only.
+    public int? HistoryNumber { get; set; }
+    public DateTimeOffset? HistoryOpenedAt { get; set; }
+    public Guid? HistoryOpenedBy { get; set; }
+    public DateTimeOffset? IdentityVerifiedAt { get; set; }
+    public Guid? IdentityVerifiedBy { get; set; }
+    public string? ActivationHash { get; set; }
+    public DateTimeOffset? ActivationExpiresAt { get; set; }
+    public int ActivationAttempts { get; set; }
+
+    public void ClearActivation()
+    {
+        ActivationHash = null;
+        ActivationExpiresAt = null;
+        ActivationAttempts = 0;
+    }
 
 
     public virtual TenantUser? User { get; set; }
