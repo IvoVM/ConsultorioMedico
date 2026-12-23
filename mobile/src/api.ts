@@ -255,13 +255,21 @@ export async function changeTemporaryPassword(token: string, password: string) {
   return sessionFrom(response);
 }
 
-export async function register(body: {
+export type RegistrationCode = { challengeId: string; resendAfterSeconds: number; simulated: boolean };
+type RegistrationContact = { documentNumber: string; phone: string; privacyVersion: string };
+
+export function sendRegistrationCode(body: RegistrationContact) {
+  return request<RegistrationCode>('/api/acceso/registro/codigo', {
+    method: 'POST', body: JSON.stringify(body),
+  }, false);
+}
+
+export async function register(body: RegistrationContact & {
   password: string;
   firstName: string;
   lastName: string;
-  documentNumber: string;
-  phone: string;
-  privacyVersion: string | null;
+  challengeId: string;
+  code: string;
 }) {
   const response = await fetch(`${apiUrl}/api/acceso/registro`, {
     method: 'POST',

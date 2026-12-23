@@ -1,3 +1,4 @@
+export { AuthLabel } from './auth-label';
 export { UiAuthFrame } from './ui-auth-frame.component';
 export { UiLoginForm } from './ui-login-form.component';
 export { UiChangePassword } from './ui-change-password.component';

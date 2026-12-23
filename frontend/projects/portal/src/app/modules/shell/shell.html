@@ -20,8 +20,8 @@
         <span class="text-xl leading-none font-bold tracking-tight text-forest">{{ clinicName() }}</span>
       </a>
       <nav class="flex flex-wrap items-center gap-5" aria-label="Cuenta">
-        <a [routerLink]="route.Registro" class="text-link">Crear cuenta</a>
-        <a [routerLink]="route.Ingreso" class="action-link">Ingresar</a>
+        <a [routerLink]="route.Registro" class="text-link">{{ label.CreatePatient }}</a>
+        <a [routerLink]="route.Ingreso" class="action-link">{{ label.SignIn }}</a>
       </nav>
     </header>
     <main class="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">

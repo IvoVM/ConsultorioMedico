@@ -2,6 +2,7 @@ using ClinicaSaaS.Services;
 using ClinicaSaaS.Services.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ClinicaSaaS.Api.Controllers;
 
@@ -31,6 +32,13 @@ public class AuthController(AuthService auth) : ApiController
         Run(() => auth.UpdateProfileAsync(command, ct));
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.SmsSend)]
+    [HttpPost("registro/codigo")]
+    public Task<IActionResult> SendRegistrationCode(SendRegistrationCodeCommand command, CancellationToken ct) =>
+        Run(() => auth.SendRegistrationCodeAsync(command, ct));
+
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.SmsCheck)]
     [HttpPost("registro")]
     public Task<IActionResult> Register(RegisterPatientCommand command, CancellationToken ct) =>
         Issue(() => auth.RegisterPatientAsync(command, ct));

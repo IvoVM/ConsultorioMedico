@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,7 +16,7 @@ const modules = [
   {
     id: 'auth',
     service: 'AuthService',
-    match: (path) => path.startsWith('/api/acceso'),
+    match: (path) => path.startsWith('/api/acceso/') || path.startsWith('/api/cuenta/'),
   },
   {
     id: 'organization',
@@ -147,9 +147,12 @@ function moduleOf(path) {
   return modules.find((module) => module.match(path));
 }
 
+const selected = process.argv.find((arg) => arg.startsWith('--module='))?.slice('--module='.length);
+if (selected !== undefined && !modules.some((m) => m.id === selected)) throw new Error('Módulo desconocido');
 const operations = [];
 for (const [path, verbs] of Object.entries(spec.paths)) {
   const module = moduleOf(path);
+  if (selected && !module) continue;
   if (!module) throw new Error(`Ruta sin módulo: ${path}`);
   for (const [verb, op] of Object.entries(verbs)) operations.push({ path, verb, op, module });
 }
@@ -179,7 +182,7 @@ while (queue.length) {
   }
 }
 for (const name of Object.keys(spec.components.schemas)) {
-  if (!owner.has(name)) throw new Error(`Schema sin módulo: ${name}`);
+  if (!selected && !owner.has(name)) throw new Error(`Schema sin módulo: ${name}`);
 }
 
 function emitMethod(item) {
@@ -215,11 +218,20 @@ function emitMethod(item) {
   return { source: `  ${op.operationId}(${args.join(', ')}) {\n    return ${call};\n  }`, used, hasQuery: query.length > 0 };
 }
 
-rmSync(modulesDir, { recursive: true, force: true });
+if (!selected && existsSync(modulesDir)) {
+  // The checked-in SDK contains modules not yet described in this spec. Do not delete them.
+  const unmapped = readdirSync(modulesDir, { withFileTypes: true })
+    .filter((item) => item.isDirectory() && !modules.some((module) => module.id === item.name));
+  if (unmapped.length) {
+    throw new Error(`Faltan módulos en el generador (${unmapped.map((item) => item.name).join(', ')}). Usá --module=auth para regenerar solo acceso.`);
+  }
+  rmSync(modulesDir, { recursive: true, force: true });
+}
 
 const publicExports = ["export * from './lib/core/api-client';", "export * from './lib/core/session';"];
 
 for (const module of modules) {
+  if (selected && module.id !== selected) continue;
   const dir = join(modulesDir, module.id);
   const modelsDir = join(dir, 'models');
   mkdirSync(modelsDir, { recursive: true });
@@ -250,6 +262,7 @@ for (const module of modules) {
   publicExports.push(`export * from './lib/modules/${module.id}';`);
 }
 
+if (selected) process.exit(0);
 writeFileSync(join(root, '../projects/sdk/src/public-api.ts'), `${header}${publicExports.join('\n')}\n`);
 for (const file of ['clinica-client.ts', 'labels.ts', 'sdk.ts', 'tokens.ts', 'session.ts']) {
   rmSync(join(root, '../projects/sdk/src/lib', file), { force: true });

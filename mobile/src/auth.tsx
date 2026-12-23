@@ -109,5 +109,6 @@ export const styles = StyleSheet.create({
   met: { color: colors.clinic, fontFamily: type.sansBold, fontSize: 15 },
   warning: { color: colors.pulse, fontFamily: type.sans, fontSize: 15 },
   hint: { color: '#415d53', fontFamily: type.sans, fontSize: 15, marginTop: -10 },
+  prompt: { textAlign: 'center', color: colors.ink, fontFamily: type.sans, fontSize: 16 },
   switch: { textAlign: 'center', paddingVertical: 10, color: colors.clinic, fontFamily: type.sansBold, fontSize: 16 },
 });

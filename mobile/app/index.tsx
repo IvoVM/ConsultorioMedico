@@ -1,3 +1,4 @@
+import { AuthLabel } from '../src/status';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -26,9 +27,9 @@ export default function Welcome() {
       <Animated.View entering={FadeIn.duration(500)} style={styles.mark} />
       <Text style={styles.name}>{clinic}</Text>
       <Text style={styles.lead}>Reservá un turno, mirá tu historia y seguí la atención del día.</Text>
-      <Button label="Reservar turno" onPress={() => router.push('/reservar')} />
-      <Button label="Entrar" tone="ghost" onPress={() => router.push('/ingreso')} />
-      <Button label="Crear cuenta de paciente" tone="ghost" onPress={() => router.push('/registro')} />
+      <Button label={AuthLabel.Guest} onPress={() => router.push('/reservar')} />
+      <Button label={AuthLabel.SignIn} tone="ghost" onPress={() => router.push('/ingreso')} />
+      <Button label={AuthLabel.CreatePatient} tone="ghost" onPress={() => router.push('/registro')} />
     </View>
   );
 }

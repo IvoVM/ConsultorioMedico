@@ -153,7 +153,7 @@
                 } @else if (session.token()) {
                   <a [routerLink]="route.Panel" class="action-link">Volver al inicio</a>
                 } @else {
-                  <a [routerLink]="route.Registro" [info]="accountDraft()" class="action-link">Crear cuenta de paciente</a>
+                  <a [routerLink]="route.Registro" [info]="accountDraft()" class="action-link">{{ label.CreatePatient }}</a>
                 }
               </div>
             }

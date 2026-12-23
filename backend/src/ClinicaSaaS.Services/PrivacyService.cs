@@ -16,7 +16,7 @@ public class PrivacyService(
     TimeProvider clock)
 {
     // Change it whenever the text below changes what a person agrees to: older agreements keep the version they read.
-    public const string NoticeVersion = "2026-12-17.1";
+    public const string NoticeVersion = "2026-12-22.1";
 
     // How long a request that never became an appointment, or a closed waitlist entry, is kept before deletion.
     public const int ClosedRequestDays = 90;
@@ -41,11 +41,11 @@ public class PrivacyService(
             new("Qué datos y para qué",
                 "Usamos tu nombre, documento, cobertura y los datos de tus turnos para gestionar las reservas, atenderte y cobrar la consulta. Administración usa tu teléfono para confirmar turnos y avisarte si se reprograman o cancelan. No usamos tus datos para publicidad ni los compartimos con terceros con ese fin."),
             new("Qué es obligatorio",
-                "Para crear una cuenta o solicitar un turno en el portal, el consultorio requiere nombre, apellido, documento y un teléfono de contacto. Sin esos datos no podés completar el trámite en línea. Si el número es incorrecto, podrías perderte avisos sobre tu turno. Si no indicás una obra social, el turno será particular."),
+                "Para crear una cuenta o solicitar un turno en el portal, el consultorio requiere nombre, apellido, documento y un teléfono de contacto. Para registrarte por tu cuenta necesitás un celular que pueda recibir un código por SMS. Sin esos datos no podés completar el trámite en línea. Si el número es incorrecto, podrías perderte avisos sobre tu turno. Si no indicás una obra social, el turno será particular."),
             new("Datos de salud",
                 "La especialidad que pedís y lo que se escribe en tu historia clínica son datos sensibles. Nadie está obligado a darlos, pero sin ellos no podemos atenderte. Solo los leen vos y los profesionales que te atienden, bajo secreto profesional."),
             new("Quién más los recibe",
-                "Tu obra social, si la usás, recibe lo necesario para autorizar y facturar la prestación. Una autoridad los recibe solo cuando una ley lo exige."),
+                "Para verificar tu celular al registrarte, compartimos el número con Twilio y los operadores de telefonía que entregan el SMS. No les enviamos tu documento ni tus datos clínicos. Tu obra social, si la usás, recibe lo necesario para autorizar y facturar la prestación. Una autoridad los recibe solo cuando una ley lo exige."),
             new("Cuánto tiempo los guardamos",
                 $"La historia clínica, al menos diez años desde tu última atención (Ley 26.529, art. 18). Los comprobantes, el plazo que fija la ley fiscal. Una solicitud que no llegó a turno y un lugar en la lista de espera que ya se cerró se borran a los {ClosedRequestDays} días."),
             new("Tus derechos",

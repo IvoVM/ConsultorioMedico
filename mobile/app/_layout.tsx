@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SourceSans3_400Regular, SourceSans3_700Bold } from '@expo-google-fonts/source-sans-3';
 import { SourceSerif4_600SemiBold } from '@expo-google-fonts/source-serif-4';
+import { AuthLabel } from '../src/status';
 import { sessionStore } from '../src/session';
 import { colors, type } from '../src/theme';
 
@@ -41,8 +42,8 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="ingreso" options={{ title: 'Ingreso' }} />
-        <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
+        <Stack.Screen name="ingreso" options={{ title: AuthLabel.SignIn }} />
+        <Stack.Screen name="registro" options={{ title: AuthLabel.CreatePatient }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
     </>

@@ -1,36 +1,60 @@
 <ui-auth-frame [clinic]="clinicName()" [wide]="true">
-  <form class="auth-form" (input)="error.set('')" (ngSubmit)="submit()">
-    <header>
-      <h1>Crear tu cuenta</h1>
-      @if (fromRequest()) {
-        <p>Revisá tus datos y elegí una contraseña para continuar.</p>
-      } @else {
-        <p>Registrate como paciente para pedir y consultar tus turnos.</p>
-      }
-    </header>
-    <div class="auth-fields">
-      <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" required autocomplete="given-name" /></ui-field>
-      <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required autocomplete="family-name" /></ui-field>
-      <ui-field label="Documento">
-        <input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
+  <form class="auth-form" (input)="error.set('')" (ngSubmit)="challenge() ? register() : sendCode()">
+    @if (challenge(); as sms) {
+      <header>
+        <p class="auth-step">Paso 2 de 2</p>
+        <h1>Verificá tu celular</h1>
+        <p role="status">
+          @if (sms.simulated) {
+            Demo sin envío real. Buscá el código de prueba en la consola de la API.
+          } @else {
+            Enviamos un SMS al celular terminado en <strong>{{ phone.slice(-4) }}</strong>.
+          }
+          El código vence en 10 minutos.
+        </p>
+      </header>
+      <ui-field label="Código de 6 dígitos">
+        <input #codeInput class="auth-code" name="code" [(ngModel)]="code" required autocomplete="one-time-code"
+          inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000" />
       </ui-field>
-      <ui-phone-field [(phone)]="phone" />
-      <ui-field label="Contraseña">
-        <ui-password><input name="password" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></ui-password>
-      </ui-field>
-      <ui-field label="Confirmar contraseña">
-        <ui-password><input name="confirm" type="password" [(ngModel)]="confirm" required minlength="8" autocomplete="new-password" /></ui-password>
-      </ui-field>
-    </div>
-    <ui-password-rules [password]="password" [confirm]="confirm" />
-    <ui-consent [notice]="notice()" [(accepted)]="accepted" />
+      <div class="auth-code-actions">
+        <button class="auth-link" type="button" (click)="editDetails()" [disabled]="loading()">Editar datos</button>
+        <button class="auth-link" type="button" (click)="sendCode()" [disabled]="loading() || remaining() > 0">
+          @if (remaining()) { Reenviar en {{ remaining() }} s } @else { Reenviar código }
+        </button>
+      </div>
+      <div class="auth-fields">
+        <ui-field label="Contraseña">
+          <ui-password><input name="password" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></ui-password>
+        </ui-field>
+        <ui-field label="Confirmar contraseña">
+          <ui-password><input name="confirm" type="password" [(ngModel)]="confirm" required minlength="8" autocomplete="new-password" /></ui-password>
+        </ui-field>
+      </div>
+      <ui-password-rules [password]="password" [confirm]="confirm" />
+    } @else {
+      <header>
+        <p class="auth-step">Paso 1 de 2</p>
+        <h1>{{ label.CreatePatient }}</h1>
+        <p>{{ fromRequest() ? 'Revisá los datos de tu solicitud antes de continuar.' : 'Completá tus datos para pedir y consultar tus turnos.' }}</p>
+      </header>
+      <fieldset class="auth-fields" [disabled]="loading()">
+        <ui-field label="Nombre"><input #firstNameInput name="firstName" [(ngModel)]="firstName" required maxlength="80" autocomplete="given-name" /></ui-field>
+        <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required maxlength="80" autocomplete="family-name" /></ui-field>
+        <ui-field label="Documento">
+          <input name="username" [(ngModel)]="documentNumber" required maxlength="20" autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
+        </ui-field>
+        <ui-phone-field [(phone)]="phone" [registration]="true" />
+        <ui-consent class="col-span-full" [notice]="notice()" [(accepted)]="accepted" />
+      </fieldset>
+    }
     @if (error()) { <p role="alert">{{ error() }}</p> }
-    <ui-button type="submit" [loading]="loading()">Crear cuenta</ui-button>
-    <p class="auth-switch">¿Ya tenés cuenta? <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="auth-link">Iniciar sesión</a></p>
+    <ui-button type="submit" [loading]="loading()">{{ challenge() ? label.CreatePatient : 'Enviar código por SMS' }}</ui-button>
+    <p class="auth-switch">¿Ya tenés cuenta? <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="auth-link">{{ label.SignIn }}</a></p>
   </form>
   <aside class="auth-aside">
     <h2>Acceso a tu historia clínica</h2>
-    <p>Para ver tu historia y tus turnos anteriores, generá un código en <strong>Historia clínica</strong> cuando ingreses.</p>
+    <p>El SMS confirma tu celular. Para ver tu historia y tus turnos anteriores, generá un código en <strong>Historia clínica</strong> cuando ingreses.</p>
     <p>Mostralo junto con tu documento en recepción o al profesional para verificar tu identidad.</p>
   </aside>
 </ui-auth-frame>

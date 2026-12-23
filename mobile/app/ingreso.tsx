@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { passwordIssue } from '../src/account';
 import { ApiError, changeTemporaryPassword, login } from '../src/api';
-import { AuthFrom, LoginAccount } from '../src/status';
+import { AuthFrom, AuthLabel, LoginAccount } from '../src/status';
 import { Button, ErrorText } from '../src/ui';
 import { AuthField, AuthScreen, PasswordRules, styles, LoginHelp } from '../src/auth';
 
@@ -83,17 +83,16 @@ export default function Ingreso() {
   }
 
   return (
-    <AuthScreen key="login" title="Iniciar sesión" subtitle="Ingresá con tu documento y contraseña.">
+    <AuthScreen key="login" title={AuthLabel.SignIn} subtitle="Ingresá con tu documento y contraseña.">
       <AuthField label="Documento" autoComplete="username" placeholder="Número de documento" value={documentNumber} onChangeText={(value) => { setError(''); setDocumentNumber(value); }} />
       <AuthField label="Contraseña" autoComplete="current-password" secureTextEntry placeholder="Tu contraseña" value={password} onChangeText={(value) => { setError(''); setPassword(value); }} />
       <LoginHelp />
       <ErrorText text={error} />
-      <Button label={busy ? 'Entrando…' : 'Entrar'} disabled={busy} onPress={() => void submit()} />
-      <Text accessibilityRole="link" style={styles.switch} disabled={busy}
-        onPress={() => router.replace({ pathname: '/registro', params: { desde: params.desde ?? '' } })}>
-        ¿No tenés cuenta? Crear cuenta
-      </Text>
-      <Button label="Reservar sin cuenta" tone="ghost" disabled={busy} onPress={() => router.push('/reservar')} />
+      <Button label={busy ? 'Entrando…' : AuthLabel.SignIn} disabled={busy} onPress={() => void submit()} />
+      <Text style={styles.prompt}>¿Todavía no tenés cuenta?</Text>
+      <Button label={AuthLabel.CreatePatient} tone="ghost" disabled={busy}
+        onPress={() => router.replace({ pathname: '/registro', params: { desde: params.desde ?? '' } })} />
+      <Button label={AuthLabel.Guest} tone="ghost" disabled={busy} onPress={() => router.push('/reservar')} />
     </AuthScreen>
   );
 }

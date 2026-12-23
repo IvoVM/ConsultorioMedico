@@ -4,15 +4,33 @@ import { ApiClient } from '../../core/api-client';
 import type { AcceptPrivacyCommand } from './models/accept-privacy-command';
 import type { ChangePasswordCommand } from './models/change-password-command';
 import type { CloseAccountCommand } from './models/close-account-command';
-import type { PrivacyCenterDto } from './models/privacy-center-dto';
-import type { PatientProfileDto } from './models/patient-profile-dto';
-import type { UpdatePatientProfileCommand } from './models/update-patient-profile-command';
 import type { LoginCommand } from './models/login-command';
+import type { PatientProfileDto } from './models/patient-profile-dto';
+import type { PrivacyCenterDto } from './models/privacy-center-dto';
 import type { RegisterPatientCommand } from './models/register-patient-command';
+import type { RegistrationCodeDto } from './models/registration-code-dto';
+import type { SendRegistrationCodeCommand } from './models/send-registration-code-command';
 import type { TokenDto } from './models/token-dto';
+import type { UpdatePatientProfileCommand } from './models/update-patient-profile-command';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService extends ApiClient {
+  privacyCenter() {
+    return this.http.get<PrivacyCenterDto>(`${this.base}/api/cuenta/privacidad`);
+  }
+
+  acceptPrivacy(body: AcceptPrivacyCommand) {
+    return this.http.post<PrivacyCenterDto>(`${this.base}/api/cuenta/privacidad/aceptar`, body);
+  }
+
+  myData() {
+    return this.http.get(`${this.base}/api/cuenta/privacidad/datos`, { responseType: 'blob' });
+  }
+
+  closeAccount(body: CloseAccountCommand) {
+    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/cerrar-cuenta`, body);
+  }
+
   login(body: LoginCommand) {
     return this.http.post<TokenDto>(`${this.base}/api/acceso/ingreso`, body);
   }
@@ -29,20 +47,8 @@ export class AuthService extends ApiClient {
     return this.http.put<PatientProfileDto>(`${this.base}/api/cuenta/perfil`, body);
   }
 
-  privacyCenter() {
-    return this.http.get<PrivacyCenterDto>(`${this.base}/api/cuenta/privacidad`);
-  }
-
-  acceptPrivacy(body: AcceptPrivacyCommand) {
-    return this.http.post<PrivacyCenterDto>(`${this.base}/api/cuenta/privacidad/aceptar`, body);
-  }
-
-  myData() {
-    return this.http.get(`${this.base}/api/cuenta/privacidad/datos`, { responseType: 'blob' });
-  }
-
-  closeAccount(body: CloseAccountCommand) {
-    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/cerrar-cuenta`, body);
+  sendRegistrationCode(body: SendRegistrationCodeCommand) {
+    return this.http.post<RegistrationCodeDto>(`${this.base}/api/acceso/registro/codigo`, body);
   }
 
   registerPatient(body: RegisterPatientCommand) {

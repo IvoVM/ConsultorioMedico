@@ -45,12 +45,17 @@ public record TokenDto(string Token, string Email, string Name, string Role, str
 
 public record IssuedSession(TokenDto Access, string RefreshToken, DateTimeOffset RefreshExpires);
 
+public record SendRegistrationCodeCommand(string DocumentNumber, string Phone, string? PrivacyVersion);
+public record RegistrationCodeDto(Guid ChallengeId, int ResendAfterSeconds, bool Simulated);
+
 public record RegisterPatientCommand(
     string Password,
     string FirstName,
     string LastName,
     string DocumentNumber,
     string Phone,
+    Guid ChallengeId,
+    string Code,
     string? PrivacyVersion = null);
 
 public record LocationDto(Guid Id, string Name, string Address, bool IsActive);

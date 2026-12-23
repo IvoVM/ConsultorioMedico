@@ -1,6 +1,6 @@
 <form class="auth-form" (ngSubmit)="signIn.emit()">
   <header>
-    <h1>Iniciar sesión</h1>
+    <h1>{{ label.SignIn }}</h1>
     <p>{{ admin() ? 'Acceso al panel de administración.' : 'Ingresá con tu documento y contraseña.' }}</p>
   </header>
   <ui-field label="Documento">
@@ -34,7 +34,7 @@
   </details>
   @if (error()) { <p role="alert">{{ error() }}</p> }
   <ui-button type="submit" [loading]="loading()">
-    Entrar
+    {{ label.SignIn }}
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
   </ui-button>
   <ng-content />

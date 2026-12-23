@@ -12,17 +12,21 @@
   } @else {
     <ui-login-form [(documentNumber)]="documentNumber" [(password)]="password"
       [loading]="loading()" [error]="error()" (input)="error.set('')" (signIn)="submit()">
-      <p class="auth-switch">¿No tenés cuenta? <a [routerLink]="route.Registro" [info]="registerDraft()" class="auth-link">Crear cuenta</a></p>
+      <nav class="auth-options" aria-label="Opciones para pacientes">
+        <p>¿Todavía no tenés cuenta?</p>
+        <a [routerLink]="route.Registro" [info]="registerDraft()" class="auth-create">{{ label.CreatePatient }}</a>
+        <a [routerLink]="route.Reservar" class="auth-book">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-12 5.5 2 2 4-4" />
+          </svg>
+          {{ label.Guest }}
+        </a>
+      </nav>
     </ui-login-form>
   }
-  <aside class="auth-aside">
+  <aside class="auth-aside auth-desktop">
     <h2>Tu consultorio<br />en línea</h2>
-    <p>Consultá tus turnos y tu historia clínica. Si sos parte del equipo, ingresá para ver tu agenda.</p>
-    <a [routerLink]="route.Reservar" class="auth-book">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-12 5.5 2 2 4-4" />
-      </svg>
-      Reservar sin cuenta
-    </a>
+    <p>Como paciente, podés pedir turnos y consultar tu historia clínica.</p>
+    <p>Si sos parte del equipo, ingresá con la cuenta que te dio administración.</p>
   </aside>
 </ui-auth-frame>

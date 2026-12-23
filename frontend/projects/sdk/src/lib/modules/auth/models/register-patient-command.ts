@@ -5,5 +5,7 @@ export interface RegisterPatientCommand {
   lastName: string;
   documentNumber: string;
   phone: string;
-  privacyVersion?: string | null;
+  challengeId: string;
+  code: string;
+  privacyVersion: string;
 }

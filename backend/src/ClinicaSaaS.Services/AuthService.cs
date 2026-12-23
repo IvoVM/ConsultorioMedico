@@ -16,6 +16,7 @@ public class AuthService(
     IAuditStore audit,
     IEmployeeStore employees,
     ICurrentUser currentUser,
+    IRegistrationSms sms,
     PrivacyService privacy)
 {
     // One sign-in for everyone. A document can hold a staff account and a patient account (a secretary who is also
@@ -163,6 +164,15 @@ public class AuthService(
         return await IssueAsync(user, ct);
     }
 
+    public Task<RegistrationCodeDto> SendRegistrationCodeAsync(SendRegistrationCodeCommand command, CancellationToken ct)
+    {
+        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        var document = DocumentRules.Normalize(command.DocumentNumber);
+        if (!DocumentRules.IsValid(document))
+            throw new BusinessRuleException("El documento no es válido.");
+        return sms.SendAsync(document, PhoneRules.Require(command.Phone), ct);
+    }
+
     public async Task<IssuedSession> RegisterPatientAsync(RegisterPatientCommand command, CancellationToken ct)
     {
         var result = await registrationValidator.ValidateAsync(command, ct);
@@ -176,6 +186,8 @@ public class AuthService(
         var firstName = command.FirstName.Trim();
         var lastName = command.LastName.Trim();
         var phone = PhoneRules.Require(command.Phone);
+        // Count even failed attempts and consume approval before opening the account transaction.
+        await sms.VerifyAsync(document, phone, command.ChallengeId, command.Code, ct);
         return await unitOfWork.InTransactionAsync(async () =>
         {
             var existing = await clients.Clients
@@ -188,7 +200,7 @@ public class AuthService(
                 throw new ConflictException("Ya hay una cuenta con ese documento. Ingresá o consultá en recepción.");
 
             var user = await users.CreateAsync(email, command.Password, firstName, lastName, TenantRole.Patient, false, ct);
-            await users.SetPendingDocumentAsync(user.Id, document, phone, ct);
+            await users.SetPendingDocumentAsync(user.Id, document, phone, ct, phoneConfirmed: true);
             // The account holds its own declarations. Never replace an existing contact or claim prior visits here.
             if (existing is null)
                 await clients.AddAsync(new Client

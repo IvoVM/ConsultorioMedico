@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService, ClinicService, TenantRole, clinicaSession } from 'sdk';
 import { firstValueFrom } from 'rxjs';
-import { NavNode, UiNav, UiPage } from 'ui';
+import { AuthLabel, NavNode, UiNav, UiPage } from 'ui';
 import { readClinicName } from '../auth/clinic-name';
 import { AppRoute } from '../../app.routes.enum';
 import { OwnProfile } from '../account/own-profile';
@@ -14,6 +14,7 @@ import { roleLabel } from './models/role-labels';
   templateUrl: './shell.html',
 })
 export class ShellPage {
+  readonly label = AuthLabel;
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);

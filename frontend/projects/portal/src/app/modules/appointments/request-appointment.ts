@@ -18,7 +18,7 @@ import {
   clinicaSession,
   errorMessage,
 } from 'sdk';
-import { UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiPhoneField, UiModal, UiMonth, UiSkeleton, formatFecha, formatPhone } from 'ui';
+import { AuthLabel, UiButton, UiClinic, UiConsent, UiIcon, UiEmpty, UiField, UiPhoneField, UiModal, UiMonth, UiSkeleton, formatFecha, formatPhone } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { Coverage, Intent, Offer, Step } from './request-appointment.enums';
 import { AppRoute, RouteParam, routePath } from '../../app.routes.enum';
@@ -32,6 +32,7 @@ import { DeskPatient } from './desk-booking';
   styleUrl: './request-appointment.css',
 })
 export class RequestAppointmentPage {
+  readonly label = AuthLabel;
   private readonly organization = inject(OrganizationService);
   private readonly schedule = inject(ScheduleService);
   private readonly appointments = inject(AppointmentsService);

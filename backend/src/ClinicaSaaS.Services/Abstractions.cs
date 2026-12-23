@@ -38,6 +38,13 @@ public interface IRefreshSessionStore
     Task RevokeUserAsync(Guid userId, CancellationToken ct);
 }
 
+public interface IRegistrationSms
+{
+    Task PurgeExpiredAsync(CancellationToken ct);
+    Task<RegistrationCodeDto> SendAsync(string document, string phone, CancellationToken ct);
+    Task VerifyAsync(string document, string phone, Guid challengeId, string code, CancellationToken ct);
+}
+
 public interface ITenantUserStore
 {
     IQueryable<TenantUser> Users { get; }
@@ -45,7 +52,7 @@ public interface ITenantUserStore
     Task<TenantAccount?> FindByIdAsync(Guid id, CancellationToken ct);
     Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);
     Task<TenantAccount> CreateAsync(string email, string password, string firstName, string lastName, TenantRole role, bool mustChangePassword, CancellationToken ct);
-    Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct);
+    Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false);
     Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct);
     Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct);
     Task UpdateProfileAsync(Guid id, string firstName, string lastName, string email, TenantRole role, CancellationToken ct);

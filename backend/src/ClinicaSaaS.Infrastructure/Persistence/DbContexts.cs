@@ -50,6 +50,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     public DbSet<CardSettlement> CardSettlements => Set<CardSettlement>();
     public DbSet<CardSettlementLine> CardSettlementLines => Set<CardSettlementLine>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    internal DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<ClinicSettings> ClinicSettings => Set<ClinicSettings>();
     public DbSet<PrivacyConsent> PrivacyConsents => Set<PrivacyConsent>();
@@ -62,6 +63,14 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<RegistrationChallenge>(e =>
+        {
+            e.HasKey(x => x.PhoneKey);
+            e.HasIndex(x => x.SentAt);
+            e.Property(x => x.PhoneKey).HasMaxLength(64);
+            e.Property(x => x.DocumentKey).HasMaxLength(64);
+            e.Property(x => x.ProviderId).HasMaxLength(64);
+        });
         builder.Entity<TenantUser>(e =>
         {
             e.Property(u => u.PendingDocument).HasMaxLength(20);

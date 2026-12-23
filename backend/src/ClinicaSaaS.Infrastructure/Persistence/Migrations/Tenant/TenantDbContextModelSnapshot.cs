@@ -1965,6 +1965,43 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("ClinicaSaaS.Infrastructure.Persistence.RegistrationChallenge", b =>
+                {
+                    b.Property<string>("PhoneKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DocumentKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProviderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Sends")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("WindowStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PhoneKey");
+
+                    b.HasIndex("SentAt");
+
+                    b.ToTable("RegistrationChallenges");
+                });
+
             modelBuilder.Entity("EmployeeInsurer", b =>
                 {
                     b.Property<Guid>("EmployeeId")

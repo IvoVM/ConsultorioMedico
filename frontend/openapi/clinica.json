@@ -65,6 +65,31 @@
         "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenDto" } } } } }
       }
     },
+    "/api/cuenta/clave": {
+      "post": {
+        "operationId": "changePassword",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenDto" } } } } }
+      }
+    },
+    "/api/cuenta/perfil": {
+      "get": {
+        "operationId": "profile",
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientProfileDto" } } } } }
+      },
+      "put": {
+        "operationId": "updateProfile",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePatientProfileCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientProfileDto" } } } } }
+      }
+    },
+    "/api/acceso/registro/codigo": {
+      "post": {
+        "operationId": "sendRegistrationCode",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SendRegistrationCodeCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationCodeDto" } } } } }
+      }
+    },
     "/api/acceso/registro": {
       "post": {
         "operationId": "registerPatient",
@@ -662,9 +687,15 @@
       "CloseAccountCommand": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string" } } },
       "PrivacySectionDto": { "type": "object", "required": ["title", "body"], "properties": { "title": { "type": "string" }, "body": { "type": "string" } } },
       "SaveClinicSettingsCommand": { "type": "object", "required": ["name", "billingEnabled", "autoInvoice"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true } } },
-      "LoginCommand": { "type": "object", "required": ["documentNumber", "password"], "properties": { "documentNumber": { "type": "string" }, "password": { "type": "string" } } },
+      "LoginCommand": { "type": "object", "required": ["documentNumber", "password"], "properties": { "documentNumber": { "type": "string" }, "password": { "type": "string" }, "account": { "allOf": [{ "$ref": "#/components/schemas/LoginAccount" }], "nullable": true } } },
+      "LoginAccount": { "type": "string", "enum": ["Staff", "Patient"] },
+      "ChangePasswordCommand": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string" } } },
+      "PatientProfileDto": { "type": "object", "required": ["firstName", "lastName", "documentNumber", "phone"], "properties": { "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
+      "UpdatePatientProfileCommand": { "type": "object", "required": ["firstName", "lastName", "phone"], "properties": { "firstName": { "type": "string" }, "lastName": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
       "TokenDto": { "type": "object", "required": ["token", "email", "name", "role", "mustChangePassword"], "properties": { "token": { "type": "string" }, "email": { "type": "string" }, "name": { "type": "string" }, "role": { "type": "string" }, "tenantSlug": { "type": "string", "nullable": true }, "mustChangePassword": { "type": "boolean" } } },
-      "RegisterPatientCommand": { "type": "object", "required": ["email", "password", "firstName", "lastName", "documentNumber", "birthDate", "phone"], "properties": { "email": { "type": "string" }, "password": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "birthDate": { "type": "string" }, "phone": { "type": "string" }, "privacyVersion": { "type": "string", "nullable": true } } },
+      "SendRegistrationCodeCommand": { "type": "object", "required": ["documentNumber", "phone", "privacyVersion"], "properties": { "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "privacyVersion": { "type": "string" } } },
+      "RegistrationCodeDto": { "type": "object", "required": ["challengeId", "resendAfterSeconds", "simulated"], "properties": { "challengeId": { "type": "string", "format": "uuid" }, "resendAfterSeconds": { "type": "integer" }, "simulated": { "type": "boolean" } } },
+      "RegisterPatientCommand": { "type": "object", "required": ["password", "firstName", "lastName", "documentNumber", "phone", "challengeId", "code", "privacyVersion"], "properties": { "password": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "code": { "type": "string" }, "privacyVersion": { "type": "string" } } },
       "LocationDto": { "type": "object", "required": ["id", "name", "address", "isActive"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "address": { "type": "string" }, "isActive": { "type": "boolean" } } },
       "SaveLocationCommand": { "type": "object", "required": ["name", "address"], "properties": { "name": { "type": "string" }, "address": { "type": "string" } } },
       "MedicalServiceDto": { "type": "object", "required": ["id", "locationId", "name"], "properties": { "id": { "type": "string" }, "locationId": { "type": "string" }, "name": { "type": "string" } } },

@@ -5,6 +5,7 @@ using ClinicaSaaS.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClinicaSaaS.Infrastructure;
@@ -222,6 +223,19 @@ public static class DependencyInjection
             })
             .AddEntityFrameworkStores<TenantDbContext>();
 
+        services.AddScoped<IRegistrationSms, RegistrationSms>();
+        services.AddMemoryCache();
+        services.AddHttpClient<TwilioVerify>(client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+        services.AddScoped<ISmsGateway>(provider =>
+        {
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            var demo = provider.GetRequiredService<ICurrentTenant>().Slug == ClinicSeeder.DemoSlug;
+            if (environment.IsDevelopment() && demo && !configuration.GetSection("Twilio").Exists())
+                return ActivatorUtilities.CreateInstance<DemoSmsGateway>(provider);
+            return provider.GetRequiredService<TwilioVerify>();
+        });
         services.AddScoped<ITenantUserStore, TenantUserStore>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
         services.AddScoped<IRefreshSessionStore, RefreshSessionStore>();

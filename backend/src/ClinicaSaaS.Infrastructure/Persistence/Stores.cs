@@ -46,11 +46,12 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         return Map(user);
     }
 
-    public async Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct)
+    public async Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         user.PendingDocument = document?.ToUpperInvariant();
         user.PhoneNumber = phone;
+        user.PhoneNumberConfirmed = phoneConfirmed && phone is not null;
         var result = await users.UpdateAsync(user);
         if (!result.Succeeded)
             throw new ConflictException("No se pudo actualizar la vinculación de la cuenta.");
@@ -60,7 +61,10 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role != TenantRole.Patient || user.PendingDocument is not null)
+        {
+            if (user.PhoneNumber != staffPhone) user.PhoneNumberConfirmed = false;
             user.PhoneNumber = staffPhone;
+        }
         // A client that omits the photo keeps it. An empty value explicitly clears it.
         if (photo is not null)
             user.ProfilePhoto = photo.Length == 0 ? null : photo;
@@ -140,6 +144,7 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         user.LastName = "cerrada";
         user.PendingDocument = null;
         user.PhoneNumber = null;
+        user.PhoneNumberConfirmed = false;
         user.ProfilePhoto = null;
         user.PasswordHash = null;
         user.LockoutEnabled = true;

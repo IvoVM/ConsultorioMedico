@@ -4,7 +4,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { formatPhone } from './account';
 import { api, hora, type AppointmentType, type Insurer, type Slot, type Specialty, AppointmentKind } from './api';
 import { TenantRole } from './role';
-import { AuthFrom } from './status';
+import { AuthFrom, AuthLabel } from './status';
 import { useSession } from './session';
 import { Consent, usePrivacyNotice } from './consent';
 import { colors, type } from './theme';
@@ -468,7 +468,7 @@ export function BookScreen() {
           {step === Step.Done ? (
             current ? <Button label="Volver al inicio" onPress={() => router.replace('/(tabs)/panel')} /> : (
               <Button
-                label="Crear cuenta"
+                label={AuthLabel.CreatePatient}
                 onPress={() => router.push({ pathname: '/registro', params: { desde: AuthFrom.Solicitud } })}
               />
             )

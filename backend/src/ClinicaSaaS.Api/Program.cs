@@ -37,9 +37,12 @@ builder.Services.AddRateLimiter(options =>
         context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsync(JsonSerializer.Serialize(new { error = "Hiciste muchos pedidos seguidos. Probá de nuevo en unos minutos." }), ct);
     };
-    options.AddPolicy(RateLimits.PublicRequests, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    static RateLimitPartition<string> PerAddress(HttpContext http, int permits) =>
+        RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 });
+    options.AddPolicy(RateLimits.PublicRequests, http => PerAddress(http, 5));
+    options.AddPolicy(RateLimits.SmsSend, http => PerAddress(http, 5));
+    options.AddPolicy(RateLimits.SmsCheck, http => PerAddress(http, 15));
 });
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithExposedHeaders(RefreshHeader.Name)));

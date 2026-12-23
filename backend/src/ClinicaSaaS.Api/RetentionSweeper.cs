@@ -17,6 +17,7 @@ public class RetentionSweeper(IServiceScopeFactory scopes, ILogger<RetentionSwee
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IRegistrationSms>().PurgeExpiredAsync(stoppingToken);
                 var (requests, waitlist) = await scope.ServiceProvider.GetRequiredService<PrivacyService>().PurgeExpiredAsync(stoppingToken);
                 if (requests + waitlist > 0)
                     log.LogInformation("Deleted {Requests} expired requests and {Waitlist} closed waitlist entries.", requests, waitlist);

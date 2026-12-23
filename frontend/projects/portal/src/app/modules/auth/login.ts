@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService, ClinicService, LoginAccount, TenantRole, clinicaSession, errorMessage } from 'sdk';
-import { UiAuthFrame, UiButton, UiLoginForm } from 'ui';
+import { AuthLabel, UiAuthFrame, UiButton, UiLoginForm } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readPending } from '../appointments/pending-booking';
 import { readClinicName } from './clinic-name';
@@ -16,6 +16,7 @@ import { AuthDraft, AuthFrom } from './auth-from';
   templateUrl: './login.html',
 })
 export class LoginPage {
+  readonly label = AuthLabel;
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);
