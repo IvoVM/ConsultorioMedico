@@ -1,9 +1,7 @@
 import { AfterContentInit, Component, ElementRef, inject, signal } from '@angular/core';
-import { UiIcon } from './ui-icon.component';
 
 @Component({
   selector: 'ui-password',
-  imports: [UiIcon],
   host: { class: 'relative block' },
   templateUrl: './ui-password.component.html',
 })

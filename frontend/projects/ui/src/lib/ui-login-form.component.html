@@ -1,0 +1,41 @@
+<form class="auth-form" (ngSubmit)="signIn.emit()">
+  <header>
+    <h1>Iniciar sesión</h1>
+    <p>{{ admin() ? 'Acceso al panel de administración.' : 'Ingresá con tu documento y contraseña.' }}</p>
+  </header>
+  <ui-field label="Documento">
+    <span class="auth-control">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="2.5" />
+        <circle cx="8.5" cy="10.5" r="1.8" /><path d="M5.5 15.5c.7-2.7 5.3-2.7 6 0M14 10h4.5M14 14h3" />
+      </svg>
+      <input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric"
+        autocapitalize="none" spellcheck="false" placeholder="Número de documento" />
+    </span>
+  </ui-field>
+  <ui-field label="Contraseña">
+    <ui-password class="auth-control">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4.5" y="10" width="15" height="11" rx="2.5" /><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2" />
+      </svg>
+      <input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" placeholder="Tu contraseña" />
+    </ui-password>
+  </ui-field>
+  <details class="auth-help">
+    <summary>¿Olvidaste tu contraseña?</summary>
+    <p>
+      @if (!admin()) {
+        Si sos paciente, acercate al consultorio con tu documento para pedir una clave temporal.
+        Si sos parte del equipo, contactá a administración.
+      } @else {
+        Pedile a otra persona con acceso de administración que te genere una clave temporal.
+      }
+    </p>
+  </details>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <ui-button type="submit" [loading]="loading()">
+    Entrar
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+  </ui-button>
+  <ng-content />
+</form>

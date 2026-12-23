@@ -2,25 +2,15 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService, ClinicService, PrivacyNoticeDto, clinicaSession, errorMessage } from 'sdk';
-import { UiButton, UiConsent, UiField, UiPhoneField, UiPassword, formatPhone, passwordIssue } from 'ui';
+import { UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules, formatPhone, passwordIssue } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readClinicName } from './clinic-name';
 import { AppRoute } from '../../app.routes.enum';
 import { AuthDraft, AuthFrom } from './auth-from';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiButton, UiConsent, UiField, UiPhoneField, UiPassword],
+  imports: [FormsModule, RouterLink, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules],
   templateUrl: './register.html',
-  styles: `
-    @media (min-width: 960px) {
-      .auth-intro {
-        justify-content: flex-start;
-        padding-top: 2.5rem;
-      }
-
-      .auth-side { align-items: start; }
-    }
-  `,
 })
 export class RegisterPage {
   private readonly auth = inject(AuthService);

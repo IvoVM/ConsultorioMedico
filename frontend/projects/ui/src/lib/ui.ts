@@ -1,3 +1,7 @@
+export { UiAuthFrame } from './ui-auth-frame.component';
+export { UiLoginForm } from './ui-login-form.component';
+export { UiChangePassword } from './ui-change-password.component';
+export { UiPasswordRules } from './ui-password-rules.component';
 export { FechaPipe, formatFecha } from './fecha';
 export { formatPhone, passwordIssue } from './account';
 export { UiActions } from './ui-actions.component';

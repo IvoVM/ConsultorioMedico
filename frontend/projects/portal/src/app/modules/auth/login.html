@@ -1,31 +1,28 @@
-<main class="auth-split">
-  <section class="auth-intro">
-    <a [routerLink]="route.Reservar" class="auth-brand"><span class="brand-badge"><img src="logo.svg" alt="" /></span>{{ clinicName() }}</a>
-    <h1 class="auth-title">Tu consultorio en línea</h1>
-    <div class="auth-copy">
-      <p>Consultá tus turnos y tu historia clínica. Si sos parte del equipo, ingresá para ver tu agenda.</p>
-      <a [routerLink]="route.Reservar" class="text-link">Reservar un turno sin cuenta</a>
+<ui-auth-frame [clinic]="clinicName()" [home]="route.Reservar">
+  @if (choosing()) {
+    <div class="auth-form">
+      <header>
+        <h1>Elegí tu cuenta</h1>
+        <p role="status">{{ error() }}</p>
+      </header>
+      <ui-button [loading]="loading() && chosen() === account.Staff" [disabled]="loading()" (click)="submit(account.Staff)">Equipo del consultorio</ui-button>
+      <ui-button variant="outlined" [loading]="loading() && chosen() === account.Patient" [disabled]="loading()" (click)="submit(account.Patient)">Paciente</ui-button>
+      <button type="button" class="auth-link" [disabled]="loading()" (click)="restart()">Usar otro documento</button>
     </div>
-    <ui-clinic />
-  </section>
-  <section class="auth-side">
-    @if (choosing()) {
-      <div class="auth-card">
-        <h2>Elegí tu cuenta</h2>
-        <p class="text-sm leading-relaxed text-ink/75" role="status">{{ error() }}</p>
-        <ui-button [loading]="loading() && chosen() === account.Staff" [disabled]="loading()" (click)="submit(account.Staff)">Equipo del consultorio</ui-button>
-        <ui-button variant="outlined" [loading]="loading() && chosen() === account.Patient" [disabled]="loading()" (click)="submit(account.Patient)">Paciente</ui-button>
-        <button type="button" class="text-link self-start" (click)="restart()">Usar otro documento</button>
-      </div>
-    } @else {
-      <form class="auth-card" (ngSubmit)="submit()">
-        <h2>Iniciar sesión</h2>
-        <ui-field label="Documento"><input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" /></ui-field>
-        <ui-field label="Contraseña"><ui-password><input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" /></ui-password></ui-field>
-        @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
-        <ui-button type="submit" [loading]="loading()">Entrar</ui-button>
-        <p class="text-sm text-ink/70">¿No tenés cuenta? <a [routerLink]="route.Registro" [info]="registerDraft()" class="text-link">Crear cuenta</a></p>
-      </form>
-    }
-  </section>
-</main>
+  } @else {
+    <ui-login-form [(documentNumber)]="documentNumber" [(password)]="password"
+      [loading]="loading()" [error]="error()" (input)="error.set('')" (signIn)="submit()">
+      <p class="auth-switch">¿No tenés cuenta? <a [routerLink]="route.Registro" [info]="registerDraft()" class="auth-link">Crear cuenta</a></p>
+    </ui-login-form>
+  }
+  <aside class="auth-aside">
+    <h2>Tu consultorio<br />en línea</h2>
+    <p>Consultá tus turnos y tu historia clínica. Si sos parte del equipo, ingresá para ver tu agenda.</p>
+    <a [routerLink]="route.Reservar" class="auth-book">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-12 5.5 2 2 4-4" />
+      </svg>
+      Reservar sin cuenta
+    </a>
+  </aside>
+</ui-auth-frame>

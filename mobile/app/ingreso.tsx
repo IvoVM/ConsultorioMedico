@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Text } from 'react-native';
 import { passwordIssue } from '../src/account';
 import { ApiError, changeTemporaryPassword, login } from '../src/api';
 import { AuthFrom, LoginAccount } from '../src/status';
-import { Button, ErrorText, Field, Screen } from '../src/ui';
+import { Button, ErrorText } from '../src/ui';
+import { AuthField, AuthScreen, PasswordRules, styles, LoginHelp } from '../src/auth';
 
 // The API answers 409 only when the password opens both the staff and the patient account of one document.
 const AccountChoice = 409;
@@ -48,21 +50,22 @@ export default function Ingreso() {
 
   if (temporary) {
     return (
-      <Screen title="Cambiá tu clave temporal" subtitle="Elegí una contraseña personal para continuar.">
-        <Field label="Nueva contraseña" secureTextEntry value={password} onChangeText={setPassword} />
-        <Field label="Confirmar contraseña" secureTextEntry value={repeat} onChangeText={setRepeat} />
+      <AuthScreen key="temporary" title="Nueva contraseña" subtitle="Tu clave es temporal. Elegí una contraseña personal para continuar.">
+        <AuthField label="Contraseña nueva" autoComplete="new-password" secureTextEntry value={password} onChangeText={setPassword} />
+        <AuthField label="Confirmar contraseña" autoComplete="new-password" secureTextEntry value={repeat} onChangeText={setRepeat} />
+        <PasswordRules password={password} confirm={repeat} />
         <ErrorText text={error} />
-        <Button label="Guardar y entrar" disabled={busy} onPress={() => void submit()} />
+        <Button label="Guardar contraseña" disabled={busy || !!passwordIssue(password) || password !== repeat} onPress={() => void submit()} />
         <Button label="Volver al ingreso" tone="ghost" disabled={busy} onPress={() => {
           setTemporary(''); setRepeat(''); setPassword(''); setError('');
         }} />
-      </Screen>
+      </AuthScreen>
     );
   }
 
   if (choosing) {
     return (
-      <Screen title="Ingreso" subtitle={error}>
+      <AuthScreen key="choice" title="Elegí tu cuenta" subtitle={error}>
         <Button label="Equipo del consultorio" disabled={busy} onPress={() => void submit(LoginAccount.Staff)} />
         <Button label="Paciente" tone="ghost" disabled={busy} onPress={() => void submit(LoginAccount.Patient)} />
         <Button
@@ -75,16 +78,22 @@ export default function Ingreso() {
             setPassword('');
           }}
         />
-      </Screen>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen title="Ingreso" subtitle="Entrá con el documento de tu cuenta.">
-      <Field label="Documento" autoCapitalize="none" value={documentNumber} onChangeText={setDocumentNumber} />
-      <Field label="Contraseña" secureTextEntry value={password} onChangeText={setPassword} />
+    <AuthScreen key="login" title="Iniciar sesión" subtitle="Ingresá con tu documento y contraseña.">
+      <AuthField label="Documento" autoComplete="username" placeholder="Número de documento" value={documentNumber} onChangeText={(value) => { setError(''); setDocumentNumber(value); }} />
+      <AuthField label="Contraseña" autoComplete="current-password" secureTextEntry placeholder="Tu contraseña" value={password} onChangeText={(value) => { setError(''); setPassword(value); }} />
+      <LoginHelp />
       <ErrorText text={error} />
       <Button label={busy ? 'Entrando…' : 'Entrar'} disabled={busy} onPress={() => void submit()} />
-    </Screen>
+      <Text accessibilityRole="link" style={styles.switch} disabled={busy}
+        onPress={() => router.replace({ pathname: '/registro', params: { desde: params.desde ?? '' } })}>
+        ¿No tenés cuenta? Crear cuenta
+      </Text>
+      <Button label="Reservar sin cuenta" tone="ghost" disabled={busy} onPress={() => router.push('/reservar')} />
+    </AuthScreen>
   );
 }

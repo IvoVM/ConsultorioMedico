@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Text } from 'react-native';
 import { formatPhone, passwordIssue } from '../src/account';
 import { register } from '../src/api';
 import { Consent, usePrivacyNotice } from '../src/consent';
-import { Button, ErrorText, Field, Screen } from '../src/ui';
+import { Button, ErrorText } from '../src/ui';
+import { AuthField, AuthScreen, PasswordRules, styles } from '../src/auth';
 
 export default function Registro() {
   const router = useRouter();
@@ -20,7 +22,10 @@ export default function Registro() {
   const [busy, setBusy] = useState(false);
   const notice = usePrivacyNotice();
   const [accepted, setAccepted] = useState(false);
-  const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const set = (key: keyof typeof form) => (value: string) => {
+    setError('');
+    setForm((current) => ({ ...current, [key]: value }));
+  };
 
   async function submit() {
     setError('');
@@ -66,21 +71,25 @@ export default function Registro() {
   }
 
   return (
-    <Screen title="Cuenta de paciente" subtitle="Podés pedir turnos desde tu cuenta. Para ver tu historia clínica, generá tu código en Historia clínica y mostralo con tu documento en el consultorio. El teléfono es obligatorio para contactarte por tus turnos.">
-      <Field label="Nombre" value={form.firstName} onChangeText={set('firstName')} />
-      <Field label="Apellido" value={form.lastName} onChangeText={set('lastName')} />
-      <Field label="Documento" autoComplete="username" value={form.documentNumber} onChangeText={set('documentNumber')} />
-      <Field label="Teléfono" keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" value={form.phone} onChangeText={set('phone')} onBlur={() => { const formatted = formatPhone(form.phone); if (formatted) set('phone')(formatted); }} />
-      <Field label="Contraseña" secureTextEntry value={form.password} onChangeText={set('password')} />
-      <Field label="Confirmar contraseña" secureTextEntry value={form.confirm} onChangeText={set('confirm')} />
+    <AuthScreen title="Crear tu cuenta" subtitle="Registrate como paciente para pedir y consultar tus turnos.">
+      <AuthField label="Nombre" autoCapitalize="words" value={form.firstName} onChangeText={set('firstName')} />
+      <AuthField label="Apellido" autoCapitalize="words" value={form.lastName} onChangeText={set('lastName')} />
+      <AuthField label="Documento" autoComplete="username" value={form.documentNumber} onChangeText={set('documentNumber')} />
+      <AuthField label="Teléfono (obligatorio)" keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" value={form.phone} onChangeText={set('phone')} onBlur={() => { const formatted = formatPhone(form.phone); if (formatted) set('phone')(formatted); }} />
+      <Text style={styles.hint}>Administración usa este número para confirmar turnos y avisar si se reprograman o cancelan.</Text>
+      <AuthField label="Contraseña" autoComplete="new-password" secureTextEntry value={form.password} onChangeText={set('password')} />
+      <AuthField label="Confirmar contraseña" autoComplete="new-password" secureTextEntry value={form.confirm} onChangeText={set('confirm')} />
+      <PasswordRules password={form.password} confirm={form.confirm} />
       <Consent notice={notice} accepted={accepted} onChange={setAccepted} />
       <ErrorText text={error} />
       <Button label={busy ? 'Creando…' : 'Crear cuenta'} disabled={busy} onPress={() => void submit()} />
-      <Button
-        label="Ya tengo cuenta"
-        tone="ghost"
-        onPress={() => router.push({ pathname: '/ingreso', params: { desde: params.desde ?? '' } })}
-      />
-    </Screen>
+      <Text accessibilityRole="link" style={styles.switch} disabled={busy}
+        onPress={() => router.replace({ pathname: '/ingreso', params: { desde: params.desde ?? '' } })}>
+        ¿Ya tenés cuenta? Iniciar sesión
+      </Text>
+      <Text style={styles.note}>
+        Para ver tu historia y tus turnos anteriores, generá un código en Historia clínica y mostralo con tu documento en el consultorio.
+      </Text>
+    </AuthScreen>
   );
 }

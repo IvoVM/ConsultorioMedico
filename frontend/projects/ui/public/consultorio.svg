@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 380" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffbe62"/><stop offset="1" stop-color="#ffe7a0"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".3" y2="1">
+      <stop stop-color="#226980"/><stop offset="1" stop-color="#71c7cc"/>
+    </linearGradient>
+    <linearGradient id="shade" x2=".1" y2="1">
+      <stop stop-color="#cbe9e9"/><stop offset="1" stop-color="#88bbbf"/>
+    </linearGradient>
+    <linearGradient id="trees" x2=".6" y2="1">
+      <stop stop-color="#38b996"/><stop offset="1" stop-color="#077477"/>
+    </linearGradient>
+    <linearGradient id="leaves" x2=".2" y2="1">
+      <stop stop-color="#10827b"/><stop offset="1" stop-color="#034959"/>
+    </linearGradient>
+    <g id="poplar">
+      <path d="M0 0C-41-1-13-139 0-138S42-1 0 0" fill="url(#trees)"/>
+      <path d="M0 0Q-10-33 0-138C13-137 42-1 0 0" fill="#096571" opacity=".32"/>
+      <path d="M0 18V-94M0-38l12-23M0-54l-10-17" stroke="#105967" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="windows">
+      <path fill="url(#glass)" d="M0 0h98v40H0z"/>
+      <path fill="#bdf8ed" opacity=".45" d="M7 40 39 0h9L16 40zm12 0L51 0h3L22 40zm39 0L90 0h8L66 40z"/>
+      <path stroke="#e9ffff" stroke-width="3" d="M19 0v40M39 0v40M59 0v40M79 0v40"/>
+      <path fill="#044355" opacity=".36" d="M0 0h98v6H0z"/>
+    </g>
+    <path id="leaf" d="M0 0Q-12-50-46-60-40-16 0 0"/>
+    <g id="plant">
+      <use href="#leaf" transform="rotate(-22) scale(.72)"/><use href="#leaf" transform="rotate(17)"/>
+      <use href="#leaf" transform="rotate(52) scale(1.16)"/><use href="#leaf" transform="rotate(79) scale(.8)"/>
+    </g>
+    <g id="flowers" fill="#ffc676">
+      <circle r="4"/><circle cx="12" cy="-10" r="3"/><circle cx="18" cy="3" r="2.5"/>
+    </g>
+  </defs>
+
+  <!-- Sky and foothills -->
+  <circle cx="372" cy="122" r="85" fill="#fff5cc" opacity=".48"/>
+  <circle cx="372" cy="122" r="72" fill="url(#sun)"/>
+  <path fill="white" opacity=".92" d="M-12 100q9-17 27-15c6-27 45-35 60-4q21-7 32 13 18-1 21 6zm374-7q2-8 16-8c0-17 21-22 29-18 13-34 63-32 70 8q25-5 34 18zM74 126q5-7 17-6 20-23 40 0 17 0 22 6z"/>
+  <path stroke="#397988" stroke-linecap="round" stroke-width="2.5" d="M173 48q10-1 16 7 3-12 15-15m-2 30q7-1 12 4 3-8 10-9m-86-4q6-1 10 4 2-7 9-9"/>
+  <path fill="#a3deda" d="M0 167 71 121l46 28 29-10 111 64 123-69 26 11 61-43 38 30v190H0z"/>
+  <path fill="#7bcabd" d="M0 139q72 1 183 90l97-25q43-44 121-27 46-41 99-38v188H0z"/>
+  <path fill="#4aae9d" d="M0 180q49-19 147 43t237-4q71-55 116-42v142H0z"/>
+  <use href="#poplar" transform="translate(412 271) scale(.75)"/>
+  <use href="#poplar" transform="translate(65 269) scale(.84)"/>
+  <path fill="#60c7a7" d="M0 265q220 31 500-6v121H0z"/>
+  <path fill="#258d82" d="M0 289q277 52 500-16v107H0z"/>
+  <path fill="#ffe1ad" d="M238 290q-97 32 9 48t-71 42h192q29-28-76-43t-13-47z"/>
+  <path fill="#fff4d6" d="M240 290q-92 32 12 46t-57 44h151q33-23-62-39t-16-51z"/>
+
+  <!-- Terraced clinic -->
+  <path fill="#116068" opacity=".45" d="M14 296 88 269l390 9-97 29-166-11z"/>
+  <path fill="url(#shade)" d="m96 171 75-14v132l-75 3z"/>
+  <path fill="#f5fffa" d="M86 171h125v121H86z"/>
+  <path fill="#fffef6" d="M285 145h87v147h-87z"/>
+  <path fill="url(#shade)" d="m372 145 35 11v129l-35 7z"/>
+  <path fill="#367787" d="m380 164 26 6v31l-26-2zm0 49 26 1v31l-26 2zm0 47 26-3v20l-26 5z"/>
+  <use href="#windows" x="97" y="186"/><use href="#windows" x="97" y="240"/>
+  <use href="#windows" transform="translate(295 163) scale(.69 .76)"/>
+  <use href="#windows" transform="translate(295 206) scale(.69 .76)"/>
+  <use href="#windows" transform="translate(295 250) scale(.69 .76)"/>
+  <path fill="#105666" d="M80 166h126v8H80zm201-26h95l36 12v8l-36-11h-95z"/>
+  <path fill="#103e53" opacity=".23" d="M159 175h55v117h-23zm112-24h48l-12 141h-36z"/>
+  <path fill="url(#shade)" d="m268 105 44 17v163l-44 7z"/>
+  <path fill="#fffff9" d="M172 105h106v187H172z"/>
+  <path fill="#174f60" d="m166 100 116 0 35 17v10l-35-16H166z"/>
+  <path fill="#64bcb5" d="M166 100h116v4H166z"/>
+  <path fill="#008779" d="M218 132h15v14h14v15h-14v14h-15v-14h-14v-15h14z"/>
+  <path fill="#d5ece9" d="M172 188h106v40H172z"/>
+  <use href="#windows" transform="translate(182 189) scale(.87 .78)"/>
+  <path fill="url(#glass)" d="M182 235h86v55h-86z"/>
+  <path fill="#a8e4dd" d="M198 286v-42h54v42z"/>
+  <path fill="#f8fffd" opacity=".6" d="m198 270 22-26h8l-30 36zm30 8 24-28v9l-24 28z"/>
+  <path stroke="#1c586b" stroke-width="4" d="M198 290v-46h54v46m-27 0v-46"/>
+  <path fill="#134454" opacity=".3" d="M172 235h106v21l-106-9z"/>
+  <path fill="#1ba18c" d="m169 220 113 0 25 12H146z"/>
+  <path fill="#115668" d="M146 232h161v8H146zm8 8h5v51h-5zm139 0h5v51h-5z"/>
+  <path fill="#f5f4df" stroke="#87b7b2" stroke-width="2" d="M145 286h161v6H145zm-9 6h179v6H136z"/>
+
+  <!-- Garden -->
+  <use href="#poplar" transform="translate(39 284) scale(1.22)"/>
+  <use href="#poplar" transform="translate(82 290) scale(.58)"/>
+  <use href="#poplar" transform="translate(451 271) scale(1.09)"/>
+  <use href="#poplar" transform="translate(419 289) scale(.64)"/>
+  <path fill="url(#trees)" d="M-5 306v-45q21-9 40 19 24-22 43 4 23-35 45 2 24-4 28 20zm317-6q3-26 26-19 14-36 45-16 29-8 39 17 20-31 52-26l30-9v53z"/>
+  <path fill="url(#leaves)" d="M-4 258q44-5 56 45 38-27 61 11 38-5 49 24 40-1 48 42H-4zm504 8q-51-2-66 38-42-14-52 16-62-1-69 60h187z"/>
+  <use href="#plant" fill="#229a86" transform="translate(100 373) scale(.87)"/>
+  <use href="#plant" fill="#0a686d" transform="translate(413 371) scale(-1.1 1.1)"/>
+  <use href="#plant" fill="#084958" transform="translate(36 371) scale(1.5)"/>
+  <use href="#plant" fill="#073f51" transform="translate(476 375) scale(-1.3 1.4)"/>
+  <use href="#flowers" x="66" y="342"/><use href="#flowers" x="149" y="358"/>
+  <use href="#flowers" x="381" y="346"/><use href="#flowers" x="447" y="321"/>
+</svg>

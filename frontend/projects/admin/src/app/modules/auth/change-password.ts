@@ -1,20 +1,17 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, ClinicService, clinicaSession, errorMessage } from 'sdk';
-import { UiButton, UiField, UiPassword, passwordIssue } from 'ui';
+import { UiChangePassword } from 'ui';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  imports: [FormsModule, UiButton, UiField, UiPassword],
+  imports: [UiChangePassword],
   templateUrl: './change-password.html',
 })
 export class ChangePasswordPage {
   private readonly auth = inject(AuthService);
   private readonly clinic = inject(ClinicService);
   private readonly router = inject(Router);
-  password = '';
-  confirm = '';
   readonly clinicName = signal('Consultorio');
   readonly error = signal('');
   readonly loading = signal(false);
@@ -33,20 +30,11 @@ export class ChangePasswordPage {
     });
   }
 
-  async submit() {
+  async submit(password: string) {
     this.error.set('');
-    const issue = passwordIssue(this.password);
-    if (issue) {
-      this.error.set(issue);
-      return;
-    }
-    if (this.password !== this.confirm) {
-      this.error.set('Las contraseñas no coinciden.');
-      return;
-    }
     this.loading.set(true);
     try {
-      const token = await firstValueFrom(this.auth.changePassword({ password: this.password }));
+      const token = await firstValueFrom(this.auth.changePassword({ password }));
       clinicaSession.set(token.token, token.role, token.name, token.mustChangePassword);
       await this.router.navigateByUrl('/inicio');
     } catch (error) {

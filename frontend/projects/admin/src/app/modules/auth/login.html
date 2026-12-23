@@ -1,19 +1,8 @@
-<main class="auth-split">
-  <section class="auth-intro">
-    <p class="auth-brand"><span class="brand-badge"><img src="logo.svg" alt="" /></span>{{ clinicName() }}</p>
-    <h1 class="auth-title">Administración</h1>
-    <div class="auth-copy">
-      <p>Gestioná las agendas, el equipo y la facturación del consultorio desde un solo lugar.</p>
-    </div>
-    <ui-clinic />
-  </section>
-  <section class="auth-side">
-    <form class="auth-card" (ngSubmit)="submit()">
-      <h2>Iniciar sesión</h2>
-      <ui-field label="Documento"><input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" /></ui-field>
-      <ui-field label="Contraseña"><ui-password><input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" /></ui-password></ui-field>
-      @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
-      <ui-button type="submit" [loading]="loading()">Entrar</ui-button>
-    </form>
-  </section>
-</main>
+<ui-auth-frame [clinic]="clinicName()">
+  <ui-login-form [(documentNumber)]="documentNumber" [(password)]="password"
+    [admin]="true" [loading]="loading()" [error]="error()" (input)="error.set('')" (signIn)="submit()" />
+  <aside class="auth-aside auth-desktop">
+    <h2>Administración</h2>
+    <p>Organizá las agendas, gestioná el equipo y revisá la facturación del consultorio.</p>
+  </aside>
+</ui-auth-frame>

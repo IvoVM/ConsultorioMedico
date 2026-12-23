@@ -13,12 +13,15 @@ export function formatPhone(value: string): string | null {
   return `+54 ${national.slice(0, area)} ${national.slice(area)}`;
 }
 
+export const passwordRules = [
+  { label: '8 caracteres o más', test: (s: string) => s.length >= 8, issue: 'La contraseña tiene que tener al menos 8 caracteres.' },
+  { label: 'Una mayúscula', test: (s: string) => /[A-Z]/.test(s), issue: 'La contraseña tiene que incluir una mayúscula.' },
+  { label: 'Una minúscula', test: (s: string) => /[a-z]/.test(s), issue: 'La contraseña tiene que incluir una minúscula.' },
+  { label: 'Un número', test: (s: string) => /[0-9]/.test(s), issue: 'La contraseña tiene que incluir un número.' },
+];
+
 export function passwordIssue(value: string): string {
-  if (value.length < 8) return 'La contraseña tiene que tener al menos 8 caracteres.';
-  if (!/[A-Z]/.test(value)) return 'La contraseña tiene que incluir una mayúscula.';
-  if (!/[a-z]/.test(value)) return 'La contraseña tiene que incluir una minúscula.';
-  if (!/[0-9]/.test(value)) return 'La contraseña tiene que incluir un número.';
-  return '';
+  return passwordRules.find((rule) => !rule.test(value))?.issue ?? '';
 }
 
 function nationalDigits(value: string): string | null {

@@ -1,9 +1,8 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService, ClinicService, LoginAccount, TenantRole, clinicaSession, errorMessage } from 'sdk';
-import { UiButton, UiClinic, UiField, UiPassword } from 'ui';
+import { UiAuthFrame, UiButton, UiLoginForm } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readPending } from '../appointments/pending-booking';
 import { readClinicName } from './clinic-name';
@@ -13,7 +12,7 @@ import { AuthDraft, AuthFrom } from './auth-from';
 // One sign-in for patients and staff. The API answers 409 only when the password opens both accounts a document holds,
 // and then the person picks which one to enter with.
 @Component({
-  imports: [FormsModule, RouterLink, UiButton, UiClinic, UiField, UiPassword],
+  imports: [RouterLink, UiAuthFrame, UiButton, UiLoginForm],
   templateUrl: './login.html',
 })
 export class LoginPage {

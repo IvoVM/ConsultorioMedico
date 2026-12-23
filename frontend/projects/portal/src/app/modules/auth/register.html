@@ -1,33 +1,36 @@
-<main class="auth-split">
-  <section class="auth-intro">
-    <p class="auth-brand"><span class="brand-badge"><img src="logo.svg" alt="" /></span>{{ clinicName() }}</p>
-    <h1 class="auth-title">Crear tu cuenta</h1>
-    <div class="auth-copy">
+<ui-auth-frame [clinic]="clinicName()" [wide]="true">
+  <form class="auth-form" (input)="error.set('')" (ngSubmit)="submit()">
+    <header>
+      <h1>Crear tu cuenta</h1>
       @if (fromRequest()) {
-        <p>Revisá tus datos y elegí una contraseña para crear tu cuenta.</p>
+        <p>Revisá tus datos y elegí una contraseña para continuar.</p>
       } @else {
-        <p>Con tu cuenta podés pedir turnos y seguir tus nuevas solicitudes.</p>
+        <p>Registrate como paciente para pedir y consultar tus turnos.</p>
       }
-      <p>Para ver tu historia clínica y tus turnos anteriores, generá tu código en Historia clínica y mostralo junto con tu documento en recepción o al profesional.</p>
-    </div>
-  </section>
-  <section class="auth-side">
-    <form class="auth-card" (ngSubmit)="submit()">
+    </header>
+    <div class="auth-fields">
       <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" required autocomplete="given-name" /></ui-field>
       <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required autocomplete="family-name" /></ui-field>
+      <ui-field label="Documento">
+        <input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
+      </ui-field>
       <ui-phone-field [(phone)]="phone" />
-      <ui-field label="Documento"><input name="username" [(ngModel)]="documentNumber" required autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" /></ui-field>
       <ui-field label="Contraseña">
         <ui-password><input name="password" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></ui-password>
       </ui-field>
       <ui-field label="Confirmar contraseña">
         <ui-password><input name="confirm" type="password" [(ngModel)]="confirm" required minlength="8" autocomplete="new-password" /></ui-password>
       </ui-field>
-      <p class="text-sm text-ink/65">Al menos 8 caracteres, con una mayúscula, una minúscula y un número.</p>
-      <ui-consent [notice]="notice()" [(accepted)]="accepted" />
-      @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
-      <ui-button type="submit" [loading]="loading()">Crear cuenta</ui-button>
-      <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="text-link">Ya tengo cuenta</a>
-    </form>
-  </section>
-</main>
+    </div>
+    <ui-password-rules [password]="password" [confirm]="confirm" />
+    <ui-consent [notice]="notice()" [(accepted)]="accepted" />
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <ui-button type="submit" [loading]="loading()">Crear cuenta</ui-button>
+    <p class="auth-switch">¿Ya tenés cuenta? <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="auth-link">Iniciar sesión</a></p>
+  </form>
+  <aside class="auth-aside">
+    <h2>Acceso a tu historia clínica</h2>
+    <p>Para ver tu historia y tus turnos anteriores, generá un código en <strong>Historia clínica</strong> cuando ingreses.</p>
+    <p>Mostralo junto con tu documento en recepción o al profesional para verificar tu identidad.</p>
+  </aside>
+</ui-auth-frame>
