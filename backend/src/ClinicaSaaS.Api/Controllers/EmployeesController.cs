@@ -15,6 +15,7 @@ public class EmployeesController(EmployeesService employees) : ApiController
         Run(() => employees.ListResultAsync(query, ct));
 
     [HttpPost]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> Create(CreateEmployeeCommand command, CancellationToken ct) =>
         Run(() => employees.CreateAsync(command, ct));
 
@@ -27,6 +28,7 @@ public class EmployeesController(EmployeesService employees) : ApiController
         Run(() => employees.SetActiveAsync(id, command.Active, ct));
 
     [HttpPost("importar")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public Task<IActionResult> Import(ImportEmployeesCommand command, CancellationToken ct) =>
         Run(() => employees.ImportAsync(command, ct));
 }

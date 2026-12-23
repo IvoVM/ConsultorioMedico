@@ -132,6 +132,25 @@ export class ClinicalHistoryPage {
     }
   }
 
+  readonly ending = signal(false);
+
+  async endTreatment() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.clinical.endTreatment(this.patientId));
+      this.ending.set(false);
+      this.history.set(null);
+      this.form.set(null);
+      this.notice.set('Seguimiento finalizado.');
+      await this.load();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   async openInEmergency() {
     const reason = this.emergencyReason.trim();
     if (reason.length < 10) {

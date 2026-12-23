@@ -17,12 +17,14 @@ public class Client
     public Guid? HistoryOpenedBy { get; set; }
     public DateTimeOffset? IdentityVerifiedAt { get; set; }
     public Guid? IdentityVerifiedBy { get; set; }
+    public Guid? ActivationUserId { get; set; }
     public string? ActivationHash { get; set; }
     public DateTimeOffset? ActivationExpiresAt { get; set; }
     public int ActivationAttempts { get; set; }
 
     public void ClearActivation()
     {
+        ActivationUserId = null;
         ActivationHash = null;
         ActivationExpiresAt = null;
         ActivationAttempts = 0;

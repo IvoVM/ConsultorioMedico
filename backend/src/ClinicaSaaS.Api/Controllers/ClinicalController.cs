@@ -23,13 +23,24 @@ public class ClinicalController(ClinicalService clinical) : ApiController
     public Task<IActionResult> Open(OpenHistoryCommand command, CancellationToken ct) =>
         Run(() => clinical.OpenHistoryAsync(command, ct));
 
-    [Authorize(Roles = AppRoles.Doctor)]
+    [Authorize(Roles = AppRoles.Patient)]
     [HttpPost("historia/codigo")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public Task<IActionResult> IssueActivation(IssueActivationCommand command, CancellationToken ct) =>
-        Run(() => clinical.IssueActivationAsync(command, ct));
+    public Task<IActionResult> IssueActivation(CancellationToken ct) =>
+        Run(() => clinical.IssueActivationAsync(ct));
 
-    [Authorize(Roles = AppRoles.Patient)]
+    [Authorize(Roles = $"{AppRoles.Secretary},{AppRoles.TenantAdmin}")]
+    [HttpGet("historia/vinculacion/{appointmentId:guid}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> LinkStatus(Guid appointmentId, CancellationToken ct) =>
+        Run(() => clinical.DeskLinkStatusAsync(appointmentId, ct));
+
+    [Authorize(Roles = AppRoles.Doctor)]
+    [HttpPost("historia/seguimiento/{patientId:guid}/finalizar")]
+    public Task<IActionResult> EndTreatment(Guid patientId, CancellationToken ct) =>
+        Run(() => clinical.EndTreatmentAsync(patientId, ct));
+
+    [Authorize(Roles = $"{AppRoles.Secretary},{AppRoles.TenantAdmin},{AppRoles.Doctor}")]
     [HttpPost("historia/activar")]
     public Task<IActionResult> Activate(ActivateHistoryCommand command, CancellationToken ct) =>
         Run(() => clinical.ActivateHistoryAsync(command, ct));

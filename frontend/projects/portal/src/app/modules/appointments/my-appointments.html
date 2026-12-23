@@ -9,7 +9,7 @@
     <h2 class="mb-2 font-serif text-3xl tracking-tight">Historial de turnos</h2>
     <p class="mb-6 max-w-prose text-ink/75">La secretaría confirma cada solicitud. Recordá llevar tu documento al consultorio.</p>
     @if (pendingLink()) {
-      <p class="mb-5 rounded-lg bg-clinic-wash p-4 text-sm">Podés consultar las solicitudes que hagas desde esta cuenta. Para ver turnos anteriores y tu historia clínica, <a class="text-link" [routerLink]="route.Historia">ingresá el código del profesional</a>.</p>
+      <p class="mb-5 rounded-lg bg-clinic-wash p-4 text-sm">Podés consultar las solicitudes que hagas desde esta cuenta. Para ver turnos anteriores y tu historia clínica, <a class="text-link" [routerLink]="route.Historia">generá tu código de vinculación</a> y mostralo junto con tu documento en el consultorio.</p>
     }
     <ui-tabs class="mb-5" label="Historial de turnos" [tabs]="tabs()" [(active)]="tab" />
   }

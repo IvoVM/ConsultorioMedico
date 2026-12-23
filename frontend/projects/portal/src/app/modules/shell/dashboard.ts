@@ -1,3 +1,4 @@
+import { VerifyAccount } from '../clinical/verify-account';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AppointmentDto, AppointmentStatus, AppointmentsService, BookingRequestDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
@@ -13,7 +14,7 @@ const flow = [AppointmentStatus.Booked, AppointmentStatus.CheckedIn, Appointment
 }));
 
 @Component({
-  imports: [RouterLink, UiBadge, UiBoard, UiButton, UiEmpty, UiIcon, UiModal, UiSkeleton, UiStat, UiTable],
+  imports: [VerifyAccount, RouterLink, UiBadge, UiBoard, UiButton, UiEmpty, UiIcon, UiModal, UiSkeleton, UiStat, UiTable],
   templateUrl: './dashboard.html',
 })
 export class DashboardPage {

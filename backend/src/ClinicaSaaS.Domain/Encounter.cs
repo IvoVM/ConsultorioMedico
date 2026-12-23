@@ -16,6 +16,8 @@ public class Encounter
     public int? HeartRate { get; set; }
     public decimal? Temperature { get; set; }
     public decimal? WeightKg { get; set; }
+    public DateOnly? TreatmentThrough { get; set; }
+    public DateTimeOffset? TreatmentEndedAt { get; set; }
     public bool IsClosed { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 

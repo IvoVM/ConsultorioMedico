@@ -549,6 +549,9 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<Guid?>("ActivationUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
 
@@ -942,6 +945,7 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsClosed")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<string>("Note")
@@ -961,6 +965,12 @@ namespace ClinicaSaaS.Infrastructure.Persistence.Migrations.Tenant
                     b.Property<decimal?>("Temperature")
                         .HasPrecision(4, 1)
                         .HasColumnType("numeric(4,1)");
+
+                    b.Property<DateTimeOffset?>("TreatmentEndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("TreatmentThrough")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("WeightKg")
                         .HasPrecision(5, 2)

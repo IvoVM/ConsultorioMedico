@@ -16,6 +16,7 @@ erDiagram
         string PhoneNumber
         string Role
         bool MustChangePassword
+        string PendingDocument
     }
     Employees {
         uuid Id PK
@@ -26,6 +27,15 @@ erDiagram
     Clients {
         uuid Id PK
         uuid UserId
+        int HistoryNumber
+        timestamptz HistoryOpenedAt
+        uuid HistoryOpenedBy
+        timestamptz IdentityVerifiedAt
+        uuid IdentityVerifiedBy
+        uuid ActivationUserId
+        string ActivationHash
+        timestamptz ActivationExpiresAt
+        int ActivationAttempts
         string DocumentNumber
         date BirthDate
         string Phone
@@ -113,17 +123,11 @@ erDiagram
     MedicalRecords {
         uuid Id PK
         uuid ClientId
-        string BloodType
-        string Allergies
-        string PersonalHistory
-        string FamilyHistory
-        string CurrentMedication
-        string Habits
         string HealthInsurance
         string MemberNumber
         string EmergencyContact
         string EmergencyPhone
-        string Notes
+        timestamptz EmergencyContactAgreedAt
         timestamptz UpdatedAt
         uuid UpdatedBy
     }
@@ -165,6 +169,8 @@ erDiagram
         decimal Temperature
         decimal WeightKg
         bool IsClosed
+        date TreatmentThrough
+        timestamptz TreatmentEndedAt
         timestamptz CreatedAt
     }
     EncounterDiagnoses {
@@ -221,7 +227,7 @@ erDiagram
     }
 
     Users ||--o| Employees : "UserId FK cascade, unico"
-    Users ||--o| Clients : "UserId FK cascade, unico"
+    Users |o--o| Clients : "UserId FK opcional, unico"
     Users ||--o{ RefreshSessions : "UserId FK cascade"
     Users ||--o{ ScheduleBlocks : "ProfessionalId FK restrict"
     Users ||--o{ ScheduleBlockouts : "ProfessionalId FK restrict"
@@ -243,7 +249,7 @@ erDiagram
     AppointmentTypes ||--o{ Appointments : "AppointmentTypeId FK restrict"
     AppointmentTypes ||--o{ Fees : "AppointmentTypeId FK restrict"
 
-    Clients ||--|| MedicalRecords : "ClientId FK cascade, unico"
+    Clients ||--o| MedicalRecords : "ClientId FK cascade, unico"
     Clients ||--o{ Appointments : "ClientId FK cascade"
     Clients ||--o{ WaitlistEntries : "ClientId FK restrict"
     Clients ||--o{ Encounters : "ClientId FK restrict"
@@ -280,7 +286,7 @@ erDiagram
 | `ScheduleBlocks` | `Id` | `ProfessionalId` → `Users`, `LocationId` → `Locations`, `AppointmentTypeId` → `AppointmentTypes` | FK restrict. Índice en `ProfessionalId` |
 | `ScheduleBlockouts` | `Id` | `ProfessionalId` → `Users` | FK restrict |
 | `Employees` | `Id` | `UserId` → `Users`, `SpecialtyId?` → `Specialties` | FK `UserId` cascade, índice único (1:1). FK `SpecialtyId` set null |
-| `Clients` | `Id` | `UserId` → `Users` | FK `UserId` cascade, índice único (1:1) |
+| `Clients` | `Id` | `UserId?` → `Users` | Índices únicos en `UserId`, `DocumentNumber` e `HistoryNumber` |
 | `MedicalRecords` | `Id` | `ClientId` → `Clients`, `UpdatedBy?` → `Users` | FK `ClientId` cascade, índice único (1:1) |
 | `Appointments` | `Id` | `ClientId` → `Clients`, `ProfessionalId` → `Users`, `LocationId` → `Locations`, `AppointmentTypeId` → `AppointmentTypes` | FK `ClientId` cascade. El resto restrict. Índice `(ProfessionalId, Start)` |
 | `WaitlistEntries` | `Id` | `ClientId`, `ProfessionalId?`, `LocationId`, `SpecialtyId` | FK restrict |
@@ -312,11 +318,24 @@ Un usuario es empleado o cliente, nunca las dos cosas. `Employees` tiene la matr
 | `Roles` / `UserRoles` | qué roles de Identity tiene cada usuario |
 | `UserClaims`, `UserLogins`, `UserTokens`, `RoleClaims` | claims, logins externos y tokens, todas con FK cascade |
 
+## Verificación de identidad y acceso asistencial
+
+1. El registro guarda `Users.PendingDocument`. La cuenta puede seguir sus propias solicitudes mediante `BookingRequests.RequestedById`. El DNI declarado por sí solo no permite consultar la ficha.
+2. En **Historia clínica**, el paciente genera un código de ocho dígitos. `Clients.ActivationUserId` identifica la cuenta que lo pidió. Se conserva una huella del código. Se invalida al usarlo, al generar otro, tras cinco errores o al pasar 15 minutos.
+3. En **Mostrador**, recepción verifica presencialmente el documento y carga el código en el turno del día. El administrador con funciones de recepción puede realizar la misma operación. También puede hacerlo el profesional con atención vigente. Al vincular se completan `Clients.UserId`, `IdentityVerifiedBy` e `IdentityVerifiedAt`. La apertura de historia es independiente y queda reservada al profesional.
+4. En **Atención**, si ya se verificó la cuenta, el profesional solo confirma la apertura. También puede documentar una urgencia sin identificación. Esa excepción no vincula la cuenta.
+
+La API usa `ClinicalAccess:BeforeHours` (24) y `ClinicalAccess:AfterDays` (30) en la configuración del consultorio. Los turnos reservados o reprogramados habilitan acceso desde la ventana previa hasta su fin. La admisión mantiene el acceso durante la jornada local. Una visita en curso con borrador propio se puede retomar dentro del plazo posterior al inicio. Las consultas completadas habilitan acceso durante el plazo posterior al fin del turno. Los turnos cancelados o ausentes no generan acceso.
+
+El profesional puede guardar una fecha de seguimiento en el borrador de la consulta. El seguimiento se activa al firmar con un plan documentado y queda vigente hasta el final de esa fecha local. **Finalizar seguimiento** cierra los seguimientos del profesional para ese paciente y conserva el folio firmado y otros permisos vigentes. Un acceso excepcional por urgencia requiere motivo, dura 12 horas y se registra en la auditoría clínica. La auditoría administrativa omite el motivo, incluso en búsquedas históricas.
+
+Para actualizar una instalación, aplicar la migración `PatientLinkAndCareWindow` junto con la API y actualizar los clientes web y móvil. Los códigos del circuito anterior carecen de una cuenta emisora y hay que generarlos otra vez. Las sesiones anteriores pueden requerir un nuevo ingreso.
+
 ## Cardinalidades que importan
 
 - Un usuario tiene como máximo un empleado o un cliente (`Employees.UserId` y `Clients.UserId` únicos).
 - La especialidad del médico está en `Employees.SpecialtyId`.
-- Un cliente tiene exactamente una historia clínica (`MedicalRecords.ClientId` único + FK).
+- Un paciente puede tener una ficha administrativa (`MedicalRecords.ClientId` único) y una historia clínica. El profesional asigna `Clients.HistoryNumber` al abrir la historia.
 - Los turnos apuntan al cliente (`Appointments.ClientId`).
 - Un turno tiene como máximo un encuentro y como máximo una factura (índice único y FK restrict).
 - Un encuentro tiene muchos diagnósticos a través de `EncounterDiagnoses`.

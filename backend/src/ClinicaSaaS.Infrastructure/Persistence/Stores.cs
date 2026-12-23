@@ -150,7 +150,7 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         await users.UpdateSecurityStampAsync(user);
     }
 
-    public async Task SetDocumentPasswordAsync(Guid id, string password, CancellationToken ct)
+    public async Task SetTemporaryPasswordAsync(Guid id, string password, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         user.PasswordHash = users.PasswordHasher.HashPassword(user, password);
@@ -174,7 +174,7 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
     };
 
     private static TenantAccount Map(TenantUser user) =>
-        new(user.Id, user.Email ?? "", user.FirstName, user.LastName, user.Role, user.MustChangePassword);
+        new(user.Id, user.Email ?? "", user.FirstName, user.LastName, user.Role, user.MustChangePassword, user.SecurityStamp);
 }
 
 public class EmployeeStore(TenantDbContext db) : IEmployeeStore

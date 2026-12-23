@@ -15,9 +15,7 @@ public static class MedicalRecordMappings
             BirthDate = c.BirthDate,
             Phone = c.Phone,
             HealthInsurance = c.Record != null ? c.Record.HealthInsurance : null,
-            MemberNumber = c.Record != null ? c.Record.MemberNumber : null,
-            EmergencyContact = c.Record != null ? c.Record.EmergencyContact : null,
-            EmergencyPhone = c.Record != null ? c.Record.EmergencyPhone : null
+            MemberNumber = c.Record != null ? c.Record.MemberNumber : null
         });
 
     public static IQueryable<MedicalRecordDto> ToMedicalRecordDtos(this IQueryable<Client> query) =>

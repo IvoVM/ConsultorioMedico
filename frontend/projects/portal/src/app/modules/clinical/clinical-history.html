@@ -13,8 +13,8 @@
   </form>
 }
 @if (access(); as state) {
-  @if (!state.linked) {
-    <app-history-access [status]="state" [patientId]="isDoctor() ? patientId : ''" (changed)="load()" />
+  @if (!state.opened || state.canLink) {
+    <app-history-access [status]="state" [patientId]="isDoctor() ? patientId : ''" (linked)="access.set($event)" (changed)="load()" />
   }
 }
 @if (notice()) { <p class="mb-4 text-sm text-ink/70" role="status">{{ notice() }}</p> }
@@ -45,6 +45,19 @@
       }
     </div>
   </header>
+
+  @if (access()?.treatmentThrough; as through) {
+    <section class="my-4 rounded-lg bg-clinic-wash p-4 text-sm">
+      <strong>Seguimiento activo hasta el {{ through.split('-').reverse().join('/') }}</strong>
+      @if (ending()) {
+        <p class="my-2">Se finalizarán tus seguimientos activos con este paciente. Se mantienen los permisos de las consultas vigentes.</p>
+        <ui-button [loading]="busy()" (click)="endTreatment()">Confirmar finalización</ui-button>
+        <ui-button variant="ghost" [disabled]="busy()" (click)="ending.set(false)">Cancelar</ui-button>
+      } @else {
+        <button type="button" class="text-link ms-3" (click)="ending.set(true)">Finalizar seguimiento</button>
+      }
+    </section>
+  }
 
   @if (allergies(); as allergy) {
     <p class="mb-4 rounded-md border border-pulse/40 bg-pulse/10 px-4 py-2 text-sm" role="note"><strong>Alergias:</strong> {{ allergy.text }}</p>

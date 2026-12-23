@@ -66,7 +66,7 @@ export default function Registro() {
   }
 
   return (
-    <Screen title="Cuenta de paciente" subtitle="Podés pedir turnos desde tu cuenta. Para ver tu historia clínica, el profesional verificará tu identidad y te entregará un código. El teléfono es obligatorio para contactarte por tus turnos.">
+    <Screen title="Cuenta de paciente" subtitle="Podés pedir turnos desde tu cuenta. Para ver tu historia clínica, generá tu código en Historia clínica y mostralo con tu documento en el consultorio. El teléfono es obligatorio para contactarte por tus turnos.">
       <Field label="Nombre" value={form.firstName} onChangeText={set('firstName')} />
       <Field label="Apellido" value={form.lastName} onChangeText={set('lastName')} />
       <Field label="Documento" autoComplete="username" value={form.documentNumber} onChangeText={set('documentNumber')} />

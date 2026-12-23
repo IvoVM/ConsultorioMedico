@@ -35,5 +35,6 @@ public static class ClinicalMappings
             e.WeightKg,
             e.IsClosed,
             e.CreatedAt,
-            e.Diagnoses.Select(d => new DiagnosisDto(d.Diagnosis!.Id, d.Diagnosis.Code, d.Diagnosis.Name)).ToList()));
+            e.Diagnoses.Select(d => new DiagnosisDto(d.Diagnosis!.Id, d.Diagnosis.Code, d.Diagnosis.Name)).ToList(),
+            e.TreatmentThrough));
 }

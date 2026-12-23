@@ -18,4 +18,5 @@ export interface EncounterDto {
   isClosed: boolean;
   createdAt: string;
   diagnoses: DiagnosisDto[];
+  treatmentThrough?: string | null;
 }

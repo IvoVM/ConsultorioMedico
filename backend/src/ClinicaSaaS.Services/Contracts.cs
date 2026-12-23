@@ -8,7 +8,8 @@ public record TenantAccount(
     string FirstName,
     string LastName,
     TenantRole Role,
-    bool MustChangePassword)
+    bool MustChangePassword,
+    string? SecurityStamp)
 {
     public string Name => $"{FirstName} {LastName}".Trim();
 }
@@ -192,7 +193,8 @@ public record SaveEncounterCommand(
     int? HeartRate,
     decimal? Temperature,
     decimal? WeightKg,
-    IReadOnlyList<Guid> DiagnosisIds);
+    IReadOnlyList<Guid> DiagnosisIds,
+    DateOnly? TreatmentThrough = null);
 // A visit while the professional writes it. It is not part of the clinical record until it is signed.
 public record EncounterDto(
     Guid Id,
@@ -210,7 +212,8 @@ public record EncounterDto(
     decimal? WeightKg,
     bool IsClosed,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<DiagnosisDto> Diagnoses);
+    IReadOnlyList<DiagnosisDto> Diagnoses,
+    DateOnly? TreatmentThrough);
 
 // Electronic signature: the professional types their password again for each page they sign.
 public record SignCommand(string Password);

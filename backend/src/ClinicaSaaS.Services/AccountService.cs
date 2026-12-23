@@ -253,7 +253,7 @@ public class AccountService(
     {
         var userId = currentUser.Id ?? Guid.Empty;
         var own = await clients.Clients.Where(c => c.UserId == userId).Select(c => c.Id).FirstOrDefaultAsync(ct);
-        return own == Guid.Empty ? throw new ForbiddenException("Vinculá tu historia con el código del profesional para acceder a tus comprobantes.") : own;
+        return own == Guid.Empty ? throw new ForbiddenException("Vinculá tu cuenta en el consultorio para acceder a tus comprobantes.") : own;
     }
 
     // Added through the store first: a new row with its key already set, reached only through a loaded

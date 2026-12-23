@@ -326,7 +326,9 @@
     
     "/api/historia/estado": {"get":{"operationId":"historyStatus","parameters":[{"name":"patientId","in":"query","schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HistoryStatusDto"}}}}}}},
     "/api/historia/abrir": {"post":{"operationId":"openHistory","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OpenHistoryCommand"}}}},"responses":{"200":{"content":{"application/json":{"schema":{"type":"integer"}}}}}}},
-    "/api/historia/codigo": {"post":{"operationId":"issueHistoryCode","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/IssueActivationCommand"}}}},"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivationDto"}}}}}}},
+    "/api/historia/codigo": {"post":{"operationId":"issueHistoryCode","responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivationDto"}}}}}}},
+    "/api/historia/vinculacion/{appointmentId}": {"get":{"operationId":"deskLinkStatus","parameters":[{"name":"appointmentId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/LinkStatusDto"}}}}}}},
+    "/api/historia/seguimiento/{patientId}/finalizar": {"post":{"operationId":"endTreatment","parameters":[{"name":"patientId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"204":{}}}},
     "/api/historia/activar": {"post":{"operationId":"activateHistory","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ActivateHistoryCommand"}}}},"responses":{"204":{}}}},
     "/api/historia": {
       "get": {
@@ -703,7 +705,8 @@
           "heartRate": { "type": "integer", "nullable": true },
           "temperature": { "type": "number", "nullable": true },
           "weightKg": { "type": "number", "nullable": true },
-          "diagnosisIds": { "type": "array", "items": { "type": "string" } }
+          "diagnosisIds": { "type": "array", "items": { "type": "string" } },
+          "treatmentThrough": { "type": "string", "format": "date", "nullable": true }
         }
       },
       "EncounterDto": {
@@ -725,7 +728,8 @@
           "weightKg": { "type": "number", "nullable": true },
           "isClosed": { "type": "boolean" },
           "createdAt": { "type": "string" },
-          "diagnoses": { "type": "array", "items": { "$ref": "#/components/schemas/DiagnosisDto" } }
+          "diagnoses": { "type": "array", "items": { "$ref": "#/components/schemas/DiagnosisDto" } },
+          "treatmentThrough": { "type": "string", "format": "date", "nullable": true }
         }
       },
       
@@ -746,11 +750,11 @@
         }
       },
       "HistorySpecialtyDto": { "type": "object", "required": ["id", "name", "encounters"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "encounters": { "type": "integer" } } },
-      "HistoryStatusDto": {"type":"object","required":["opened","linked"],"properties":{"opened":{"type":"boolean"},"linked":{"type":"boolean"},"name":{"type":"string","nullable":true},"documentNumber":{"type":"string","nullable":true},"birthDate":{"type":"string","nullable":true}}},
+      "HistoryStatusDto": {"type":"object","required":["opened","linked","verified","canLink"],"properties":{"opened":{"type":"boolean"},"linked":{"type":"boolean"},"name":{"type":"string","nullable":true},"documentNumber":{"type":"string","nullable":true},"birthDate":{"type":"string","nullable":true},"verified":{"type":"boolean"},"canLink":{"type":"boolean"},"treatmentThrough":{"type":"string","format":"date","nullable":true}}},
       "OpenHistoryCommand": {"type":"object","required":["patientId","documentNumber","identityVerified","confirmCreation"],"properties":{"patientId":{"type":"string"},"documentNumber":{"type":"string"},"identityVerified":{"type":"boolean"},"confirmCreation":{"type":"boolean"},"emergencyReason":{"type":"string","nullable":true}}},
-      "IssueActivationCommand": {"type":"object","required":["patientId","documentNumber","identityVerified"],"properties":{"patientId":{"type":"string"},"documentNumber":{"type":"string"},"identityVerified":{"type":"boolean"}}},
+      "LinkStatusDto": {"type":"object","required":["patientId","name","documentNumber","linked"],"properties":{"patientId":{"type":"string"},"name":{"type":"string"},"documentNumber":{"type":"string"},"linked":{"type":"boolean"}}},
       "ActivationDto": {"type":"object","required":["code","expiresAt"],"properties":{"code":{"type":"string"},"expiresAt":{"type":"string"}}},
-      "ActivateHistoryCommand": {"type":"object","required":["code"],"properties":{"code":{"type":"string"}}},
+      "ActivateHistoryCommand": {"type":"object","required":["patientId","documentNumber","identityVerified","code"],"properties":{"patientId":{"type":"string"},"documentNumber":{"type":"string"},"identityVerified":{"type":"boolean"},"code":{"type":"string"},"appointmentId":{"type":"string","nullable":true}}},
       "ClinicalHistoryDto": {
         "type": "object",
         "required": ["patient", "specialties", "background", "entries"],
@@ -867,7 +871,7 @@
       },
       "ClinicalEntryKind": { "type": "string", "enum": ["Visit", "Amendment", "Background", "Consent"] },
       "ConsentDecision": { "type": "string", "enum": ["Accepted", "Revoked"] },
-      "ClinicalAccessAction": { "type": "string", "enum": ["View", "Copy", "Sign", "Amend", "Attachment", "Emergency", "OpenHistory"] },
+      "ClinicalAccessAction": { "type": "string", "enum": ["View", "Copy", "Sign", "Amend", "Attachment", "Emergency", "OpenHistory", "EndTreatment"] },
       "AddBackgroundCommand": {
         "type": "object",
         "required": ["patientId", "kind", "text", "password"],

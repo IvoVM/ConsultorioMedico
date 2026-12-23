@@ -1,3 +1,4 @@
+import { VerifyAccount } from '../clinical/verify-account';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AppointmentDto, AppointmentStatus, AppointmentsService, BillingService, ClinicService, InvoiceDto, InvoiceStatus, PaymentMethod, errorMessage } from 'sdk';
@@ -13,7 +14,7 @@ import { DeskStage, deskStageLabels } from './models/desk-stage';
 // room or mark them absent), inside (waiting or being seen) and done (issue and charge the invoice).
 // Moving or cancelling a booking is done on the agenda, the one place that knows rooms, equipment and overbooks.
 @Component({
-  imports: [RouterLink, FechaPipe, UiButton, UiEmpty, UiHelp, UiIcon, UiInvoice, UiSkeleton],
+  imports: [VerifyAccount, RouterLink, FechaPipe, UiButton, UiEmpty, UiHelp, UiIcon, UiInvoice, UiSkeleton],
   templateUrl: './front-desk.html',
   styleUrl: './front-desk.css',
 })

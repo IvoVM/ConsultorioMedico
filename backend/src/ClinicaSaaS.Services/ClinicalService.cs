@@ -30,6 +30,7 @@ public partial class ClinicalService(
     IValidator<AmendEntryCommand> amendValidator,
     IValidator<AddBackgroundCommand> backgroundValidator,
     IValidator<AddConsentCommand> consentValidator,
+    ClinicalAccessWindow accessWindow,
     TimeProvider clock)
 {
     private const string NoSpecialty = "Sin especialidad";
@@ -93,16 +94,22 @@ public partial class ClinicalService(
         var appointment = await appointments.GetAsync(appointmentId, ct) ?? throw new NotFoundException("Turno no encontrado.");
         if (appointment.ProfessionalId != currentUser.Id)
             throw new BusinessRuleException("Solo el profesional del turno puede abrir la consulta.");
-        return await clinical.Encounters.Where(e => e.AppointmentId == appointmentId).ToEncounterDtos().FirstOrDefaultAsync(ct);
+        await EnsureVisitAsync(appointmentId, appointment.ClientId, ct);
+        return await clinical.Encounters.Where(e => e.AppointmentId == appointmentId && e.ClientId == appointment.ClientId && e.ProfessionalId == currentUser.Id).ToEncounterDtos().FirstOrDefaultAsync(ct);
     }
 
     // Visits the professional started and has not signed: they are not in the record until they are.
-    public async Task<IReadOnlyList<EncounterDto>> PendingEncountersAsync(CancellationToken ct) =>
-        await clinical.Encounters
-            .Where(e => e.ProfessionalId == currentUser.Id && !e.IsClosed)
+    public async Task<IReadOnlyList<EncounterDto>> PendingEncountersAsync(CancellationToken ct)
+    {
+        await EnsureActiveDoctorAsync(ct);
+        var visits = CurrentVisits();
+        return await clinical.Encounters
+            .Where(e => e.ProfessionalId == currentUser.Id && !e.IsClosed &&
+                visits.Any(a => a.Id == e.AppointmentId && a.ClientId == e.ClientId))
             .OrderBy(e => e.Appointment.Start)
             .ToEncounterDtos()
             .ToListAsync(ct);
+    }
 
     public async Task<EncounterDto> SaveEncounterAsync(SaveEncounterCommand command, CancellationToken ct)
     {
@@ -116,6 +123,7 @@ public partial class ClinicalService(
         if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow or AppointmentStatus.Completed)
             throw new BusinessRuleException("Ese turno ya no se puede atender.");
 
+        await EnsureVisitAsync(appointment.Id, appointment.ClientId, ct);
         await RequireHistoryAsync(appointment.ClientId, ct);
         var encounter = await clinical.GetEncounterByAppointmentAsync(appointment.Id, ct);
         if (encounter is null)
@@ -131,6 +139,8 @@ public partial class ClinicalService(
             };
             encounter = await clinical.AddEncounterAsync(encounter, ct);
         }
+        else if (encounter.ProfessionalId != appointment.ProfessionalId || encounter.ClientId != appointment.ClientId)
+            throw new ConflictException("El turno cambió desde que se inició la consulta.");
         else if (encounter.IsClosed)
         {
             throw new BusinessRuleException("Esta consulta ya está firmada. Para cambiar algo, agregá una corrección desde la historia.");
@@ -138,6 +148,7 @@ public partial class ClinicalService(
 
         encounter.Note = Clean(command.Note);
         encounter.Plan = Clean(command.Plan);
+        encounter.TreatmentThrough = command.TreatmentThrough;
         encounter.BloodPressure = Clean(command.BloodPressure);
         encounter.HeartRate = command.HeartRate;
         encounter.Temperature = command.Temperature;
@@ -159,6 +170,7 @@ public partial class ClinicalService(
             throw new BusinessRuleException("Solo el profesional de la consulta puede firmarla.");
         if (encounter.IsClosed)
             throw new BusinessRuleException("Esta consulta ya está firmada.");
+        await EnsureVisitAsync(encounter.AppointmentId, encounter.ClientId, ct);
         await RequireHistoryAsync(encounter.ClientId, ct);
         if (!EncounterRules.CanSign(encounter.Note))
             throw new BusinessRuleException("Para firmar la consulta hace falta la evolución (la nota clínica).");
@@ -177,6 +189,13 @@ public partial class ClinicalService(
         entry.SpecialtyName = await SpecialtyNameAsync(encounter.SpecialtyId, ct);
         entry.Text = encounter.Note!;
         entry.Plan = encounter.Plan;
+        if (encounter.TreatmentThrough is DateOnly through)
+        {
+            if (through < Today || string.IsNullOrWhiteSpace(encounter.Plan))
+                throw new BusinessRuleException("Describí el tratamiento y elegí una fecha de finalización válida.");
+            entry.Plan = $"{encounter.Plan}\nSeguimiento hasta el {through:dd/MM/yyyy}.";
+            if (entry.Plan.Length > 4000) throw new BusinessRuleException("Acortá las indicaciones para incluir la fecha de seguimiento.");
+        }
         entry.BloodPressure = encounter.BloodPressure;
         entry.HeartRate = encounter.HeartRate;
         entry.Temperature = encounter.Temperature;
@@ -201,6 +220,7 @@ public partial class ClinicalService(
             throw new ValidationException(result.Errors);
         var original = await clinical.Entries.FirstOrDefaultAsync(e => e.Id == entryId && e.Hash != null, ct)
             ?? throw new NotFoundException("Folio no encontrado.");
+        await EnsureTreatsAsync(original.ClientId, ct);
         if (original.Kind == ClinicalEntryKind.Amendment)
             throw new BusinessRuleException("Agregá la corrección sobre el folio original, no sobre otra corrección.");
         var signer = await SignerAsync(command.Password, ct);
@@ -512,7 +532,7 @@ public partial class ClinicalService(
                 .Where(c => c.UserId == (currentUser.Id ?? Guid.Empty) && c.HistoryNumber != null)
                 .Select(c => c.Id)
                 .FirstOrDefaultAsync(ct);
-            return own == Guid.Empty ? throw new ForbiddenException("Vinculá tu historia con el código que te entrega el profesional.") : own;
+            return own == Guid.Empty ? throw new ForbiddenException("Para consultar la historia necesitás una cuenta vinculada y que el profesional la haya creado.") : own;
         }
         if (!IsDoctor)
             throw new BusinessRuleException("Solo el profesional puede ver la historia clínica.");
@@ -526,22 +546,6 @@ public partial class ClinicalService(
     // How long an emergency opening lasts before the professional has to give a reason again.
     public const int EmergencyAccessHours = 12;
 
-    // Professional secrecy (Ley 26.529, art. 2): a professional reads the record of a patient they treat (an
-    // appointment with them that was not cancelled, or a page they signed) or opened in an emergency a while ago.
-    private async Task EnsureTreatsAsync(Guid clientId, CancellationToken ct)
-    {
-        await EnsurePatientExistsAsync(clientId, ct);
-        var me = currentUser.Id ?? Guid.Empty;
-        if (await appointments.Appointments.AnyAsync(a => a.ClientId == clientId && a.ProfessionalId == me && a.Status != AppointmentStatus.Cancelled, ct))
-            return;
-        if (await clinical.Entries.AnyAsync(e => e.ClientId == clientId && e.AuthorId == me, ct))
-            return;
-        var since = clock.GetUtcNow().AddHours(-EmergencyAccessHours);
-        if (await clinical.Accesses.AnyAsync(a => a.ClientId == clientId && a.UserId == me && a.Action == ClinicalAccessAction.Emergency && a.At >= since, ct))
-            return;
-        throw new ForbiddenException("No atendés a este paciente. Si es una urgencia, abrí la historia indicando el motivo: el paciente lo va a ver.");
-    }
-
     public async Task EmergencyAccessAsync(EmergencyAccessCommand command, CancellationToken ct)
     {
         if (!IsDoctor)
@@ -549,6 +553,7 @@ public partial class ClinicalService(
         var reason = command.Reason?.Trim() ?? "";
         if (reason.Length is < 10 or > 180)
             throw new BusinessRuleException("Contá el motivo de la urgencia en 10 a 180 caracteres.");
+        await EnsureActiveDoctorAsync(ct);
         await EnsurePatientExistsAsync(command.PatientId, ct);
         await LogAsync(command.PatientId, ClinicalAccessAction.Emergency, reason, ct);
         await audit.RecordAsync(currentUser.Id, "urgencia", "Historia", command.PatientId.ToString(), null, ct);

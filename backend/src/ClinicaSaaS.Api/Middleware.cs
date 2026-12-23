@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClinicaSaaS.Domain;
 using Microsoft.EntityFrameworkCore;
 using ClinicaSaaS.Services;
 using ClinicaSaaS.Services.Utilities;
@@ -12,6 +13,10 @@ public class ApiExceptionMiddleware(RequestDelegate next)
         try
         {
             await next(context);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await Write(context, StatusCodes.Status409Conflict, "Los datos cambiaron. Volvé a abrir la ficha para continuar.");
         }
         catch (Exception ex) when (ErrorMap.Translate(ex) is { } error)
         {
@@ -39,12 +44,15 @@ public class ClinicTokenMiddleware(RequestDelegate next)
             return;
         }
 
-        // Closing or replacing a patient login invalidates existing access tokens immediately.
-        if (currentUser.Role == AppRoles.Patient)
+        // Re-evaluate the role, login and credentials on every request, even for still-valid JWTs.
+        if (context.User.Identity?.IsAuthenticated == true)
         {
             var temporary = context.User.FindFirst(AuthClaims.MustChangePassword)?.Value == "true";
-            if (currentUser.Id is not Guid id || !await users.Users.AnyAsync(u => u.Id == id &&
-                u.PasswordHash != null && u.MustChangePassword == temporary, context.RequestAborted))
+            var account = await users.Users.Where(u => u.Id == currentUser.Id && u.PasswordHash != null &&
+                (u.Role == TenantRole.Patient || (u.Employee != null && u.Employee.IsActive)))
+                .Select(u => new { u.Role, u.MustChangePassword, u.SecurityStamp }).SingleOrDefaultAsync(context.RequestAborted);
+            if (account == null || currentUser.Role != account.Role.ToString() || temporary != account.MustChangePassword ||
+                context.User.FindFirst(AuthClaims.SessionVersion)?.Value != AuthClaims.VersionOf(account.SecurityStamp))
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await context.Response.WriteAsJsonAsync(new { error = "La sesión expiró. Volvé a ingresar." });

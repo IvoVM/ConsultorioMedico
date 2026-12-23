@@ -16,9 +16,9 @@ public class AuditController(IAuditStore audit) : ApiController
     public Task<IActionResult> List([FromQuery] ListQuery query, CancellationToken ct) =>
         Run(async () =>
         {
+            var source = audit.Entries.ForAdministration();
             if (!query.Paged)
-                return (object)await audit.Entries.OrderByDescending(a => a.Timestamp).Take(200).ToAuditDtos().ToListAsync(ct);
-            var source = audit.Entries.AsQueryable();
+                return (object)await source.OrderByDescending(a => a.Timestamp).Take(200).ToAuditDtos().ToListAsync(ct);
             if (query.Term is string term)
                 source = source.Where(a =>
                     a.Action.ToLower().Contains(term) ||

@@ -42,7 +42,7 @@ export default function Turnos() {
   }
 
   return (
-    <Screen title="Mis turnos" subtitle="Acá ves tus solicitudes. Para consultar los turnos anteriores, ingresá el código del profesional en Historia clínica.">
+    <Screen title="Mis turnos" subtitle="Acá ves tus solicitudes. Para consultar los turnos anteriores, vinculá tu cuenta en el consultorio desde Historia clínica.">
       <ErrorText text={error} />
       {requests.map((item) => (
         <Card key={item.id}>

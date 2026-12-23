@@ -14,6 +14,7 @@ import { roleLabels } from '../employees/models/role-labels';
 export class UsersPage {
   private readonly users = inject(UsersService);
   readonly roles = TenantRole;
+  readonly patientRecovery = signal(false);
   readonly temporary = signal('');
   verifiedDocument = '';
   readonly roleLabels = roleLabels;
@@ -79,6 +80,7 @@ export class UsersPage {
       this.target.set(null);
       this.verifiedDocument = '';
       if (result?.temporaryPassword) {
+        this.patientRecovery.set(person.role === TenantRole.Patient);
         this.temporary.set(result.temporaryPassword);
         void this.load();
       }

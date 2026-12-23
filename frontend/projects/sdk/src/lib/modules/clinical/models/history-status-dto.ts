@@ -5,4 +5,7 @@ export interface HistoryStatusDto {
   name?: string | null;
   documentNumber?: string | null;
   birthDate?: string | null;
+  verified: boolean;
+  canLink: boolean;
+  treatmentThrough?: string | null;
 }

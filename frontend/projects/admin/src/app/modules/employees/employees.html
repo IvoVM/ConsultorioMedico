@@ -20,7 +20,8 @@
 @if (error() && !panel()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 @if (password()) {
   <p class="mb-6 border border-ochre bg-ochre-wash px-4 py-3 text-sm" role="status">
-    Empleado cargado. Entra con el documento. La primera contraseña es <strong>{{ password() }}</strong> y al entrar se le pide cambiarla.
+    Empleado cargado. Entregale en persona su clave temporal <strong>{{ password() }}</strong>. Deberá cambiarla al ingresar.
+    <button type="button" class="text-link ms-2" (click)="password.set('')">Ocultar clave</button>
   </p>
 }
 
@@ -67,6 +68,7 @@
 
 @if (created().length) {
   <h2 class="mb-4 mt-10 font-serif text-2xl tracking-tight">Cargados</h2>
+  <button type="button" class="text-link mb-3" (click)="created.set([])">Ocultar claves temporales</button>
   <ui-table>
 <table class="cards">
     <thead><tr><th>Fila</th><th>Documento</th><th>Rol</th><th>Clave inicial</th></tr></thead>
@@ -100,7 +102,7 @@
         @if (panel() === 'editar') {
           Entra con el documento. Dar de baja o de alta se hace desde la lista.
         } @else {
-          Una persona por vez. Al crearla queda activa. Entra con el documento y la primera contraseña es ese mismo documento.
+          Una persona por vez. Al crearla queda activa. Entra con el documento y recibe una clave temporal que debe cambiar al ingresar.
         }
       </p>
       <div class="grid gap-4 sm:grid-cols-2">

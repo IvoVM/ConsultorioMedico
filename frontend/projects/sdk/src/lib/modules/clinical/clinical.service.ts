@@ -5,7 +5,7 @@ import { queryString } from '../../core/query-string';
 import type { ActivateHistoryCommand } from './models/activate-history-command';
 import type { ActivationDto } from './models/activation-dto';
 import type { HistoryStatusDto } from './models/history-status-dto';
-import type { IssueActivationCommand } from './models/issue-activation-command';
+import type { LinkStatusDto } from './models/link-status-dto';
 import type { OpenHistoryCommand } from './models/open-history-command';
 import type { AddBackgroundCommand } from './models/add-background-command';
 import type { AddConsentCommand } from './models/add-consent-command';
@@ -33,8 +33,16 @@ export class ClinicalService extends ApiClient {
     return this.http.post<number>(`${this.base}/api/historia/abrir`, body);
   }
 
-  issueHistoryCode(body: IssueActivationCommand) {
-    return this.http.post<ActivationDto>(`${this.base}/api/historia/codigo`, body);
+  issueHistoryCode() {
+    return this.http.post<ActivationDto>(`${this.base}/api/historia/codigo`, {});
+  }
+
+  deskLinkStatus(appointmentId: string) {
+    return this.http.get<LinkStatusDto>(`${this.base}/api/historia/vinculacion/${appointmentId}`);
+  }
+
+  endTreatment(patientId: string) {
+    return this.http.post<void>(`${this.base}/api/historia/seguimiento/${patientId}/finalizar`, {});
   }
 
   activateHistory(body: ActivateHistoryCommand) {

@@ -180,7 +180,7 @@ export class RequestAppointmentPage {
         ? 'El turno quedó en la agenda. El paciente podrá verlo cuando vincule su cuenta.'
         : this.session.token()
         ? 'La secretaría puede contactarte para confirmar el turno. Consultá el estado en Mis turnos.'
-        : 'La secretaría puede contactarte para confirmar el turno. Para ver turnos anteriores, creá tu cuenta y vinculala con el código del profesional.';
+        : 'La secretaría puede contactarte para confirmar el turno. Para ver turnos anteriores, creá tu cuenta y vinculala en el consultorio con tu documento y el código que generás en Historia clínica.';
     }
   }
 

@@ -3,7 +3,7 @@
   <ui-help title="Usuarios">
     <p>
     Acá están las cuentas del consultorio: administradores, médicos, secretaría y pacientes.
-    La recuperación de pacientes requiere verificar el documento en persona y entregar una clave temporal. Para volver a ver la historia, el paciente necesitará un código nuevo del profesional.
+    La recuperación de pacientes requiere verificar el documento en persona y entregar una clave temporal. Para volver a ver la historia, el paciente necesitará generar un código nuevo y mostrarlo en persona.
     </p>
   </ui-help>
 </header>
@@ -55,11 +55,11 @@
 @if (target(); as person) {
   <ui-modal [open]="true" title="Reiniciar contraseña" (closed)="!saving() && target.set(null)">
     @if (person.role === roles.Patient) {
-      <p class="mb-4 text-sm leading-relaxed text-ink/75">Verificá en persona el documento de {{ person.firstName }} {{ person.lastName }}. Vas a desactivar el acceso anterior y crear una cuenta con clave temporal. Se conservan la ficha, la historia y los turnos. El paciente necesitará un código nuevo del profesional para vincularlos.</p>
+      <p class="mb-4 text-sm leading-relaxed text-ink/75">Verificá en persona el documento de {{ person.firstName }} {{ person.lastName }}. Vas a desactivar el acceso anterior y crear una cuenta con clave temporal. Se conservan la ficha, la historia y los turnos. El paciente necesitará generar un código nuevo y mostrarlo en persona para vincularlos.</p>
       <ui-field label="Documento que verificaste en persona"><input name="verifiedDocument" autocomplete="off" [(ngModel)]="verifiedDocument" /></ui-field>
     } @else {
     <p class="text-sm leading-relaxed text-ink/75">
-      ¿Estás seguro? La contraseña de {{ person.firstName }} {{ person.lastName }} pasa a ser el documento {{ person.documentNumber }}.
+      Se cerrarán las sesiones de {{ person.firstName }} {{ person.lastName }} y se generará una clave temporal.
       La próxima vez que entre tiene que cambiarla.
     </p>
     }
@@ -72,8 +72,8 @@
 }
 
 @if (temporary()) {
-  <ui-modal [open]="true" title="Clave temporal del paciente" (closed)="temporary.set('')">
-    <p>Entregala en persona al titular verificado. Tendrá que cambiarla al ingresar y pedirle al profesional un nuevo código de vinculación.</p>
+  <ui-modal [open]="true" title="Clave temporal" (closed)="temporary.set('')">
+    <p>Entregala en persona al titular verificado. Tendrá que cambiarla al ingresar. @if (patientRecovery()) { Para vincular la cuenta, deberá mostrar en el consultorio el código que genere en Historia clínica. }</p>
     <p class="my-5 text-center text-2xl font-semibold tracking-widest">{{ temporary() }}</p>
     <p>Esta clave se muestra una sola vez.</p>
     <div uiModalFooter><ui-button (click)="temporary.set('')">Ocultar y cerrar</ui-button></div>

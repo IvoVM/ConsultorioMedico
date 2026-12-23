@@ -251,6 +251,11 @@ public static class DependencyInjection
             services.AddScoped<ICardProcessor, Fiscal.UnconnectedCardProcessor>();
         }
         services.AddSingleton<ITokenService, JwtTokenService>();
+        var access = new ClinicalAccessWindow(configuration.GetValue("ClinicalAccess:BeforeHours", 24),
+            configuration.GetValue("ClinicalAccess:AfterDays", 30));
+        if (access.BeforeHours is < 0 or > 8760 || access.AfterDays is < 0 or > 3650)
+            throw new InvalidOperationException("Revisá los plazos de acceso a historias clínicas.");
+        services.AddSingleton(access);
         services.AddSingleton<ITimeZoneProvider, ConfiguredTimeZone>();
         services.AddScoped<ClinicSeeder>();
         services.AddSingleton(TimeProvider.System);

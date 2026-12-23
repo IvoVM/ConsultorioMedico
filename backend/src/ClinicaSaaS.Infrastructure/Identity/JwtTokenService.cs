@@ -9,10 +9,10 @@ namespace ClinicaSaaS.Infrastructure;
 
 public class JwtTokenService(JwtOptions jwt) : ITokenService
 {
-    public string CreateTenantToken(Guid userId, string email, string name, string slug, IReadOnlyList<string> roles, bool mustChangePassword) =>
-        Create(userId, email, name, roles, slug, mustChangePassword);
+    public string CreateTenantToken(Guid userId, string email, string name, string slug, IReadOnlyList<string> roles, bool mustChangePassword, string sessionVersion) =>
+        Create(userId, email, name, roles, slug, mustChangePassword, sessionVersion);
 
-    private string Create(Guid userId, string email, string name, IReadOnlyList<string> roles, string slug, bool mustChangePassword)
+    private string Create(Guid userId, string email, string name, IReadOnlyList<string> roles, string slug, bool mustChangePassword, string sessionVersion)
     {
         var distinctRoles = roles.Where(role => !string.IsNullOrWhiteSpace(role)).Distinct(StringComparer.Ordinal).ToArray();
         if (distinctRoles.Length == 0)
@@ -25,6 +25,7 @@ public class JwtTokenService(JwtOptions jwt) : ITokenService
             new(JwtRegisteredClaimNames.Email, email),
             new(JwtRegisteredClaimNames.Name, name),
             new(AuthClaims.LoggedUserId, userId.ToString()),
+            new(AuthClaims.SessionVersion, sessionVersion),
             new(AuthClaims.MustChangePassword, mustChangePassword ? "true" : "false")
         };
         claims.Add(new Claim(AuthClaims.TenantSlug, slug));

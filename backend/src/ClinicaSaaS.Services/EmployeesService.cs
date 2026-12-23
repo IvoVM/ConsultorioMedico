@@ -70,7 +70,7 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
             await employees.SetInsurersAsync(created.UserId, command.InsurerIds, ct);
         await audit.RecordAsync(currentUser.Id, "alta", "Empleado", created.UserId.ToString(), created.Document, ct);
         var employee = await employees.Employees.Where(e => e.UserId == created.UserId).ToEmployeeDtos().FirstAsync(ct);
-        return new CreatedEmployeeAccountDto(employee, created.Document);
+        return new CreatedEmployeeAccountDto(employee, created.TemporaryPassword);
     }
 
     public async Task<EmployeeDto> UpdateAsync(Guid id, UpdateEmployeeCommand command, CancellationToken ct)
@@ -121,6 +121,7 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
 
         await users.UpdateProfileAsync(id, firstName, lastName, email, command.Role, ct);
         await employees.UpdateAsync(id, license, specialtyId, document, ct);
+        if (current.Role != command.Role) await sessions.RevokeUserAsync(id, ct);
         await employees.SetInsurersAsync(id, command.Role == TenantRole.Doctor ? command.InsurerIds ?? [] : [], ct);
         await audit.RecordAsync(currentUser.Id, "edicion", "Empleado", id.ToString(), email, ct);
         return await employees.Employees.Where(e => e.UserId == id).ToEmployeeDtos().FirstAsync(ct);
@@ -181,7 +182,7 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
                     cols.Length > 4 ? cols[4] : null,
                     cols.Length > 5 ? cols[5] : null,
                     ct);
-                created.Add(new CreatedEmployeeDto(row, account.Document, account.Document, account.Role));
+                created.Add(new CreatedEmployeeDto(row, account.Document, account.TemporaryPassword, account.Role));
             }
             catch (BusinessRuleException ex)
             {
@@ -230,8 +231,8 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
             specialtyId = specialty.Id;
         }
 
-        var account = await users.CreateAsync(email, TemporaryPassword.Generate(), firstName, lastName, role, true, ct);
-        await users.SetDocumentPasswordAsync(account.Id, document, ct);
+        var temporary = TemporaryPassword.Generate();
+        var account = await users.CreateAsync(email, temporary, firstName, lastName, role, true, ct);
         await employees.AddAsync(new Employee
         {
             Id = Guid.NewGuid(),
@@ -241,7 +242,7 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
             SpecialtyId = specialtyId,
             IsActive = true
         }, ct);
-        return new NewAccount(account.Id, document, role);
+        return new NewAccount(account.Id, document, role, temporary);
     }
 
     private static string RequireDocument(string? value)
@@ -283,5 +284,5 @@ public class EmployeesService(ITenantUserStore users, IEmployeeStore employees, 
     private static RejectedRowDto Skip(int row, string reason) =>
         new(row, $"La fila {row} no se carga. {reason}");
 
-    private sealed record NewAccount(Guid UserId, string Document, TenantRole Role);
+    private sealed record NewAccount(Guid UserId, string Document, TenantRole Role, string TemporaryPassword);
 }

@@ -1,3 +1,4 @@
+import { VerifyAccount } from '../clinical/verify-account';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -28,7 +29,7 @@ const STEP = 15;
 
 @Component({
   selector: 'agenda-detail',
-  imports: [FormsModule, RouterLink, UiAvatar, UiButton, UiField, UiIcon, UiModal, UiMonth, UiSelect],
+  imports: [VerifyAccount, FormsModule, RouterLink, UiAvatar, UiButton, UiField, UiIcon, UiModal, UiMonth, UiSelect],
   templateUrl: './agenda-detail.html',
 })
 export class AgendaDetail {

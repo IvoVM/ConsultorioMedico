@@ -33,6 +33,7 @@
               <span class="desk-time">{{ appointment.start | fecha:'hora' }}</span>
             </div>
             <p class="desk-meta">{{ place(appointment) }}</p>
+            <app-verify-account [appointmentId]="appointment.id" />
             @switch (stage) {
               @case (stages.Arriving) {
                 @if (shown(appointment) === reviewFlag) {

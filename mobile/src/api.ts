@@ -98,6 +98,7 @@ export type Encounter = {
   isClosed: boolean;
   createdAt: string;
   diagnoses: Diagnosis[];
+  treatmentThrough?: string | null;
 };
 // One signed page (folio) of the clinical record. It is never edited: a mistake is fixed with a new page.
 export type ClinicalEntry = {
@@ -285,7 +286,8 @@ const query = (params: Record<string, string | undefined>) => {
   return text ? `?${text}` : '';
 };
 
-export type HistoryStatus = { opened: boolean; linked: boolean; name?: string; documentNumber?: string; birthDate?: string };
+export type HistoryStatus = { opened: boolean; linked: boolean; verified: boolean; canLink: boolean; treatmentThrough?: string; name?: string; documentNumber?: string; birthDate?: string };
+export type LinkStatus = { patientId: string; name: string; documentNumber: string; linked: boolean };
 export type Activation = { code: string; expiresAt: string };
 type VerifyPatient = { patientId: string; documentNumber: string; identityVerified: boolean };
 
@@ -306,7 +308,7 @@ export const api = {
   professionals: (specialtyId?: string) => request<Professional[]>(`/api/profesionales${query({ specialtyId })}`, {}, false),
   assignSpecialty: (id: string, specialtyId: string | null) =>
     request<Professional>(`/api/profesionales/${id}/especialidad`, { method: 'PUT', body: JSON.stringify({ specialtyId }) }),
-  importEmployees: (csv: string) => request<{ created: { email: string; temporaryPassword: string }[]; rejected: { row: number; reason: string }[] }>('/api/empleados/importar', { method: 'POST', body: JSON.stringify({ csv }) }),
+  importEmployees: (csv: string) => request<{ created: { documentNumber: string; temporaryPassword: string }[]; rejected: { row: number; reason: string }[] }>('/api/empleados/importar', { method: 'POST', body: JSON.stringify({ csv }) }),
   availability: (locationId: string, specialtyId: string, date: string, professionalId?: string) =>
     request<Slot[]>(`/api/disponibilidad${query({ locationId, specialtyId, date, professionalId })}`, {}, false),
   openDays: (specialtyId: string, year: number, month: number, appointmentTypeIds: string[]) => {
@@ -347,15 +349,17 @@ export const api = {
     request<Appointment>(`/api/lista-espera/${id}/asignar`, { method: 'POST', body: JSON.stringify({ start, appointmentTypeId }) }),
   diagnoses: (q: string) => request<Diagnosis[]>(`/api/diagnosticos${query({ q })}`),
   encounterFor: (appointmentId: string) => request<Encounter | undefined>(`/api/encuentros/turno/${appointmentId}`),
-  saveEncounter: (body: { appointmentId: string; note?: string | null; plan?: string | null; bloodPressure?: string | null; heartRate?: number | null; temperature?: number | null; weightKg?: number | null; diagnosisIds: string[] }) =>
+  saveEncounter: (body: { appointmentId: string; note?: string | null; plan?: string | null; bloodPressure?: string | null; heartRate?: number | null; temperature?: number | null; weightKg?: number | null; treatmentThrough?: string | null; diagnosisIds: string[] }) =>
     request<Encounter>('/api/encuentros', { method: 'POST', body: JSON.stringify(body) }),
   signEncounter: (id: string, password: string) =>
     request<ClinicalEntry>(`/api/encuentros/${id}/firmar`, { method: 'POST', body: JSON.stringify({ password }) }),
   historyStatus: (patientId?: string) => request<HistoryStatus>('/api/historia/estado' + query({ patientId })),
   openHistory: (body: VerifyPatient & { confirmCreation: boolean; emergencyReason?: string }) =>
     request<number>('/api/historia/abrir', { method: 'POST', body: JSON.stringify(body) }),
-  issueActivation: (body: VerifyPatient) => request<Activation>('/api/historia/codigo', { method: 'POST', body: JSON.stringify(body) }),
-  activateHistory: (code: string) => request<void>('/api/historia/activar', { method: 'POST', body: JSON.stringify({ code }) }),
+  issueActivation: () => request<Activation>('/api/historia/codigo', { method: 'POST' }),
+  deskLinkStatus: (appointmentId: string) => request<LinkStatus>('/api/historia/vinculacion/' + appointmentId),
+  activateHistory: (body: VerifyPatient & { code: string; appointmentId?: string }) => request<void>('/api/historia/activar', { method: 'POST', body: JSON.stringify(body) }),
+  endTreatment: (patientId: string) => request<void>('/api/historia/seguimiento/' + patientId + '/finalizar', { method: 'POST' }),
   history: (patientId?: string, specialtyId?: string) => request<History>(`/api/historia${query({ patientId, specialtyId })}`),
   searchPatients: (q: string) => request<PatientCard[]>(`/api/pacientes${query({ q })}`),
   createPatient: (body: { patientInformed: boolean; firstName: string; lastName: string; documentNumber: string; birthDate: string; phone: string; healthInsurance?: string; memberNumber?: string; emergencyContact?: string; emergencyPhone?: string }) =>

@@ -263,6 +263,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
         });
         builder.Entity<Encounter>(e =>
         {
+            e.Property(x => x.IsClosed).IsConcurrencyToken();
             e.Property(x => x.Note).HasMaxLength(4000);
             e.Property(x => x.Plan).HasMaxLength(4000);
             e.Property(x => x.BloodPressure).HasMaxLength(20);

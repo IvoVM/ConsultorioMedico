@@ -1,0 +1,28 @@
+@if (detail(); as person) {
+  @if (person.linked) {
+    <p class="my-2 text-sm font-semibold text-clinic-deep" role="status">Cuenta vinculada · {{ person.name }}</p>
+  } @else {
+    <section class="my-3 grid gap-3 rounded-lg border border-rule bg-white p-4">
+      <h3 class="font-semibold">Verificación de identidad</h3>
+      <div class="rounded-lg bg-clinic-wash p-3 text-sm">
+        <strong>{{ person.name }}</strong>
+        <p>Documento {{ person.documentNumber }}</p>
+      </div>
+      <p class="text-sm">Pedile al paciente que genere su código en Historia clínica desde su propia cuenta.</p>
+      <ui-field label="Código del paciente">
+        <input name="linkCode" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="8 dígitos" [(ngModel)]="code" />
+      </ui-field>
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="linkVerified" class="mt-1" [(ngModel)]="verified" />
+        Verifiqué en persona que el documento y la identidad del paciente corresponden a esta ficha.
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <ui-button [loading]="busy()" [disabled]="!verified || code.length !== 8" (click)="verify()">Verificar y vincular cuenta</ui-button>
+        <ui-button variant="ghost" [disabled]="busy()" (click)="close()">Cancelar</ui-button>
+      </div>
+    </section>
+  }
+} @else {
+  <button type="button" class="text-link my-2 text-sm" [disabled]="busy()" (click)="show()">Verificar identidad y vincular cuenta</button>
+}
+@if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }

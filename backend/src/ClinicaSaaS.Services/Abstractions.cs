@@ -25,7 +25,7 @@ public interface ITimeZoneProvider
 
 public interface ITokenService
 {
-    string CreateTenantToken(Guid userId, string email, string name, string slug, IReadOnlyList<string> roles, bool mustChangePassword);
+    string CreateTenantToken(Guid userId, string email, string name, string slug, IReadOnlyList<string> roles, bool mustChangePassword, string sessionVersion);
 }
 
 public record RefreshGrant(Guid UserId, string RawToken, DateTimeOffset Expires);
@@ -50,7 +50,7 @@ public interface ITenantUserStore
     Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct);
     Task UpdateProfileAsync(Guid id, string firstName, string lastName, string email, TenantRole role, CancellationToken ct);
     Task SetPasswordAsync(Guid id, string password, CancellationToken ct);
-    Task SetDocumentPasswordAsync(Guid id, string password, CancellationToken ct);
+    Task SetTemporaryPasswordAsync(Guid id, string password, CancellationToken ct);
     // Leaves the account unusable and without the person's name, so the document can sign up again from scratch.
     Task CloseAsync(Guid id, CancellationToken ct);
     Task SuspendPatientAsync(Guid id, CancellationToken ct);

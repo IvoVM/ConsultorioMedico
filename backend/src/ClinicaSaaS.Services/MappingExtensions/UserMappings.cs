@@ -11,5 +11,6 @@ public static class UserMappings
             u.FirstName,
             u.LastName,
             u.Role,
-            u.MustChangePassword));
+            u.MustChangePassword,
+            u.SecurityStamp));
 }

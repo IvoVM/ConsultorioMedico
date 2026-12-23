@@ -43,6 +43,7 @@ export class DoctorPage {
   encounterId = '';
   note = '';
   plan = '';
+  treatmentThrough = '';
   bloodPressure = '';
   heartRate: number | null = null;
   temperature: number | null = null;
@@ -131,6 +132,7 @@ export class DoctorPage {
     this.encounterId = encounter?.id ?? '';
     this.note = encounter?.note ?? '';
     this.plan = encounter?.plan ?? '';
+    this.treatmentThrough = encounter?.treatmentThrough ?? '';
     this.bloodPressure = encounter?.bloodPressure ?? '';
     this.heartRate = encounter?.heartRate ?? null;
     this.temperature = encounter?.temperature ?? null;
@@ -174,6 +176,10 @@ export class DoctorPage {
 
   async askSignature() {
     this.signError.set('');
+    if (this.treatmentThrough && !this.plan.trim()) {
+      this.error.set('Describí el tratamiento en las indicaciones para habilitar el seguimiento.');
+      return;
+    }
     if (!this.note.trim()) {
       this.error.set('Para firmar hace falta la evolución.');
       return;
@@ -209,6 +215,7 @@ export class DoctorPage {
           appointmentId: visit.appointmentId,
           note: this.note,
           plan: this.plan,
+          treatmentThrough: this.treatmentThrough || null,
           bloodPressure: this.bloodPressure || null,
           heartRate: this.heartRate,
           temperature: this.temperature,

@@ -16,6 +16,9 @@
             }
           </div>
         </div>
+        @if (canEdit() && sameDay() && item.status !== status.Cancelled && item.status !== status.NoShow) {
+          <app-verify-account [appointmentId]="item.id" />
+        }
         @if (review()) {
           <div class="ag-warn">
             <ui-icon name="pending_actions" [size]="22" />

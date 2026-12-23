@@ -10,6 +10,4 @@ public sealed class ClientCard
     public string Phone { get; init; } = "";
     public string? HealthInsurance { get; init; }
     public string? MemberNumber { get; init; }
-    public string? EmergencyContact { get; init; }
-    public string? EmergencyPhone { get; init; }
 }

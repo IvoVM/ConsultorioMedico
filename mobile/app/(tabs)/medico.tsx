@@ -14,6 +14,7 @@ export default function Medico() {
   const [picked, setPicked] = useState<Appointment | null>(null);
   const [encounterId, setEncounterId] = useState('');
   const [note, setNote] = useState('');
+  const [through, setThrough] = useState('');
   const [plan, setPlan] = useState('');
   const [pressure, setPressure] = useState('');
   const [search, setSearch] = useState('');
@@ -41,6 +42,7 @@ export default function Medico() {
       }
       const draft = await api.encounterFor(item.id);
       setPicked(item);
+      setThrough(draft?.treatmentThrough ?? '');
       setEncounterId(draft?.id ?? '');
       setNote(draft?.note ?? '');
       setPlan(draft?.plan ?? '');
@@ -73,6 +75,7 @@ export default function Medico() {
         appointmentId: picked.id,
         note,
         plan,
+        treatmentThrough: through || null,
         bloodPressure: pressure || null,
         diagnosisIds: chosen.map((item) => item.id),
       });
@@ -88,6 +91,10 @@ export default function Medico() {
   async function sign() {
     if (!password) {
       setError('Ingresá tu contraseña para firmar.');
+      return;
+    }
+    if (through && (!/^\d{4}-\d{2}-\d{2}$/.test(through) || !plan.trim())) {
+      setError('Describí el tratamiento e ingresá la fecha de fin en formato AAAA-MM-DD.');
       return;
     }
     const id = await save();
@@ -122,6 +129,8 @@ export default function Medico() {
           <Text style={{ fontFamily: type.serif, fontSize: 24, color: colors.deep }}>{picked.patient}</Text>
           <Field label="Evolución" multiline value={note} onChangeText={setNote} />
           <Field label="Indicaciones y tratamiento" multiline value={plan} onChangeText={setPlan} />
+          <Field label="Seguimiento activo hasta (opcional)" placeholder="AAAA-MM-DD" maxLength={10} value={through} onChangeText={setThrough} />
+          <Text style={{ fontFamily: type.sans, color: colors.ink }}>Al firmar, se agrega esta fecha a las indicaciones y se habilita el seguimiento hasta ese día.</Text>
           <Field label="Tensión arterial" value={pressure} onChangeText={setPressure} />
           <Field label="Diagnóstico (CIE-10)" placeholder="Código o nombre" value={search} onChangeText={(text) => void find(text)} />
           {matches.map((item) => (

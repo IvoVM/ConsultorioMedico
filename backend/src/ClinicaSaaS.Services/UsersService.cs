@@ -59,10 +59,11 @@ public class UsersService(
         var document = await DocumentOfAsync(id, ct);
         if (string.IsNullOrWhiteSpace(document))
             throw new BusinessRuleException("Este usuario no tiene documento. Cargalo en la ficha antes de reiniciar la contraseña.");
-        await users.SetDocumentPasswordAsync(id, document, ct);
+        var temporary = TemporaryPassword.Generate();
+        await users.SetTemporaryPasswordAsync(id, temporary, ct);
         await sessions.RevokeUserAsync(id, ct);
         await audit.RecordAsync(currentUser.Id, "reinicio", "Usuario", id.ToString(), null, ct);
-        return new(null);
+        return new(temporary);
     }
 
     private Task<ResetAccessDto> RecoverPatientAsync(Guid id, string? verifiedDocument, CancellationToken ct) =>

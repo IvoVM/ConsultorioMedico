@@ -3,7 +3,7 @@ export { ClinicalService } from './clinical.service';
 export * from './models/activate-history-command';
 export * from './models/activation-dto';
 export * from './models/history-status-dto';
-export * from './models/issue-activation-command';
+export * from './models/link-status-dto';
 export * from './models/open-history-command';
 export * from './models/diagnosis-dto';
 export * from './models/save-encounter-command';

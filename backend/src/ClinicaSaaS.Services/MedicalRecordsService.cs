@@ -115,8 +115,8 @@ public class MedicalRecordsService(
             card.Phone,
             card.HealthInsurance,
             card.MemberNumber,
-            card.EmergencyContact,
-            card.EmergencyPhone);
+            null,
+            null);
 
     public async Task<IReadOnlyList<PatientLookupDto>> SearchAsync(string? query, CancellationToken ct)
     {
@@ -131,17 +131,7 @@ public class MedicalRecordsService(
             .OrderBy(card => card.LastName)
             .ThenBy(card => card.FirstName)
             .Take(12)
-            .Select(card => new PatientLookupDto(
-                card.ClientId,
-                card.FirstName,
-                card.LastName,
-                card.DocumentNumber,
-                card.BirthDate,
-                card.Phone,
-                card.HealthInsurance,
-                card.MemberNumber,
-                card.EmergencyContact,
-                card.EmergencyPhone))
+            .Select(ToLookup)
             .ToList();
     }
 
@@ -153,9 +143,7 @@ public class MedicalRecordsService(
             card.DocumentNumber,
             card.Phone,
             card.HealthInsurance,
-            card.MemberNumber,
-            card.EmergencyContact,
-            card.EmergencyPhone));
+            card.MemberNumber));
         return haystack.Contains(needle, StringComparison.Ordinal);
     }
 

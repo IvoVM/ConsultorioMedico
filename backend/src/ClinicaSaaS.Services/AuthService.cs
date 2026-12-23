@@ -232,7 +232,7 @@ public class AuthService(
     }
 
     private TokenDto Access(TenantAccount user, string name) => new(
-        tokens.CreateTenantToken(user.Id, user.Email, name, tenant.Slug, [user.Role.ToString()], user.MustChangePassword),
+        tokens.CreateTenantToken(user.Id, user.Email, name, tenant.Slug, [user.Role.ToString()], user.MustChangePassword, AuthClaims.VersionOf(user.SecurityStamp)),
         user.Email,
         name,
         user.Role.ToString(),

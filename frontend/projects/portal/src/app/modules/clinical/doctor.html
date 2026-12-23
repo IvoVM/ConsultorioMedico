@@ -62,8 +62,8 @@
       @if (notice()) { <p class="text-sm text-ink/70" role="status">{{ notice() }}</p> }
       @if (error()) { <p class="text-sm text-pulse" role="alert">{{ error() }}</p> }
       @if (access(); as state) {
-        @if (!state.linked) {
-          <app-history-access [status]="state" [patientId]="current.patientId" (changed)="refreshVisit()" />
+        @if (!state.opened || state.canLink) {
+          <app-history-access [status]="state" [patientId]="current.patientId" (linked)="access.set($event)" (changed)="refreshVisit()" />
         }
       }
       @if (access()?.opened) {
@@ -71,6 +71,10 @@
         <ui-field label="Indicaciones y tratamiento">
           <textarea name="plan" rows="3" maxlength="4000" placeholder="Medicación indicada, estudios pedidos, controles" [(ngModel)]="plan"></textarea>
         </ui-field>
+        <ui-field label="Seguimiento activo hasta (opcional)">
+          <input type="date" name="treatmentThrough" [(ngModel)]="treatmentThrough" />
+        </ui-field>
+        <p class="text-sm text-muted">Si necesitás continuar el tratamiento, describilo en las indicaciones. La fecha se incluye al firmar y habilita el acceso hasta ese día.</p>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <ui-field label="Tensión arterial"><input name="bloodPressure" maxlength="20" placeholder="120/80" [(ngModel)]="bloodPressure" /></ui-field>
           <ui-field label="Frecuencia cardíaca"><input name="heartRate" type="number" min="20" max="300" [(ngModel)]="heartRate" /></ui-field>

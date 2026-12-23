@@ -8,4 +8,5 @@ export interface SaveEncounterCommand {
   temperature?: number | null;
   weightKg?: number | null;
   diagnosisIds: string[];
+  treatmentThrough?: string | null;
 }
