@@ -26,6 +26,7 @@
       </div>
     </section>
     <fieldset class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7" [disabled]="saving()">
+      @if (patient) { <ui-consent class="col-span-full" [infoOnly]="true" [notice]="notice()" /> }
       <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" autocomplete="given-name" maxlength="80" required /></ui-field>
       <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" autocomplete="family-name" maxlength="80" required /></ui-field>
       <ui-field label="Documento"><input name="documentNumber" [value]="documentNumber" readonly class="bg-mist! text-muted!" /></ui-field>

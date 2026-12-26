@@ -5,6 +5,7 @@ import { UiModal } from './ui-modal.component';
 export interface ConsentNotice {
   version: string;
   clinic: string;
+  phoneSummary: string;
   sections: { title: string; body: string }[];
 }
 
@@ -14,13 +15,17 @@ export interface ConsentNotice {
   selector: 'ui-consent',
   imports: [UiModal],
   template: `
-    <label class="row">
-      <input type="checkbox" [checked]="accepted()" [disabled]="!notice()" (change)="accepted.set($any($event.target).checked)" />
-      <span>
-        {{ label() }}
-        <button type="button" class="link" [disabled]="!notice()" (click)="reading.set(true)">Leer el aviso de privacidad</button>
-      </span>
-    </label>
+    @if (infoOnly()) {
+      <div class="summary">{{ notice()?.phoneSummary }}</div>
+    } @else {
+      <label class="row">
+        <input type="checkbox" [checked]="accepted()" [disabled]="!notice()" (change)="accepted.set($any($event.target).checked)" />
+        <span>{{ label() }}</span>
+      </label>
+    }
+    @if (!hideLink()) {
+      <button type="button" class="link" [disabled]="!notice()" (click)="reading.set(true)">Leer el aviso de privacidad</button>
+    }
     @if (reading() && notice(); as text) {
       <ui-modal [open]="true" [title]="'Aviso de privacidad · ' + text.clinic" wide (closed)="reading.set(false)">
         <div class="notice">
@@ -37,6 +42,9 @@ export interface ConsentNotice {
     :host {
       display: block;
     }
+
+    .summary, .link { font-size: 0.875rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .summary { color: var(--color-muted); }
 
     .row {
       display: flex;
@@ -55,7 +63,7 @@ export interface ConsentNotice {
 
     .link {
       display: inline;
-      margin-left: 0.25rem;
+      margin-top: 0.125rem;
       font-weight: 600;
       color: var(--color-clinic);
       text-decoration: underline;
@@ -88,6 +96,8 @@ export interface ConsentNotice {
 })
 export class UiConsent {
   readonly notice = input<ConsentNotice | null>(null);
+  readonly infoOnly = input(false);
+  readonly hideLink = input(false);
   readonly label = input('Leí el aviso de privacidad y acepto que el consultorio use mis datos para darme turnos y atenderme.');
   readonly accepted = model(false);
   readonly reading = signal(false);

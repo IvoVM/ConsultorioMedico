@@ -1,13 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MedicalRecordDto, MedicalRecordsService, errorMessage } from 'sdk';
-import { UiButton, UiField, UiPhoneField, UiSkeleton, formatPhone, UiHelp } from 'ui';
+import { ClinicService, PrivacyNoticeDto, MedicalRecordDto, MedicalRecordsService, errorMessage } from 'sdk';
+import { UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton, formatPhone, UiHelp } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { PatientForm, age, contactAgreementLabel, shortDate, toForm } from './models/patient-form';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiHelp, UiButton, UiField, UiPhoneField, UiSkeleton],
+  imports: [FormsModule, RouterLink, UiHelp, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton],
   templateUrl: './patient-file.html',
 })
 export class PatientFilePage {
@@ -54,7 +54,10 @@ export class PatientFilePage {
     return birthDate ? age(birthDate) : null;
   });
 
+  readonly notice = signal<PrivacyNoticeDto | null>(null);
+
   constructor() {
+    inject(ClinicService).privacyNotice().subscribe({ next: (notice) => this.notice.set(notice) });
     void this.loadRecord();
   }
 

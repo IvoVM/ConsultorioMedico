@@ -15,12 +15,13 @@
       }
       @if (unknown()) {
         <p class="text-sm text-ink/65">No hay un paciente con ese documento. Se crea su ficha con estos datos.</p>
+        <ui-consent [notice]="notice()" [infoOnly]="true" />
         <div class="grid gap-4 sm:grid-cols-3">
           <ui-field label="Nombre"><input name="firstName" required maxlength="80" [(ngModel)]="firstName" /></ui-field>
           <ui-field label="Apellido"><input name="lastName" required maxlength="80" [(ngModel)]="lastName" /></ui-field>
           <ui-phone-field kind="reception" [(phone)]="phone" />
         </div>
-        <ui-consent [notice]="notice()" [label]="consentLabel" [(accepted)]="informed" />
+        <ui-consent [notice]="notice()" [hideLink]="true" [label]="consentLabel" [(accepted)]="informed" />
       }
       <ui-field label="Prestación">
         <ui-select name="type" [ngModel]="typeId()" (ngModelChange)="typeId.set($event)" [options]="typeOptions()" placeholder="Elegir prestación" />

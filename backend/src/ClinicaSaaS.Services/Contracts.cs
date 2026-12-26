@@ -18,7 +18,8 @@ public record ClinicDto(string Slug, string Name, bool BillingEnabled, bool Fisc
 // FiscalAvailable: ARCA is connected (or simulated in the demo), so electronic invoicing can be turned on.
 public record ClinicSettingsDto(string Name, bool BillingEnabled, bool AutoInvoice, bool FiscalEnabled, string? TaxId, TaxCondition? TaxCondition, int? PointOfSale, bool AutoAuthorize, int? MaxOverbooksPerDay, string? PrivacyContact, bool FiscalAvailable);
 // The privacy notice a person reads before giving their data; its version is what they agree to.
-public record PrivacyNoticeDto(string Version, string Clinic, IReadOnlyList<PrivacySectionDto> Sections);
+public record PrivacyNoticeDto(string Version, string Clinic, IReadOnlyList<PrivacySectionDto> Sections,
+    string PhoneSummary, string SmsConsentText, string SmsNoticeId, bool SmsNoticeReady);
 public record PrivacySectionDto(string Title, string Body);
 // What the patient agreed to, and whether that covers the notice in force today.
 public record PrivacyCenterDto(string NoticeVersion, bool AcceptedCurrent, IReadOnlyList<ConsentDto> Consents);
@@ -45,7 +46,8 @@ public record TokenDto(string Token, string Email, string Name, string Role, str
 
 public record IssuedSession(TokenDto Access, string RefreshToken, DateTimeOffset RefreshExpires);
 
-public record SendRegistrationCodeCommand(string DocumentNumber, string Phone, string? PrivacyVersion);
+public record SendRegistrationCodeCommand(string DocumentNumber, string Phone, string? PrivacyVersion,
+    bool SmsAccepted, SmsConsentSource? Source, string? SmsNoticeId);
 public record RegistrationCodeDto(Guid ChallengeId, int ResendAfterSeconds, bool Simulated);
 
 public record RegisterPatientCommand(

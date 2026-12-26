@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatPhone, passwordIssue } from '../src/account';
 import { register, sendRegistrationCode, type RegistrationCode } from '../src/api';
-import { Consent, usePrivacyNotice } from '../src/consent';
-import { AuthLabel } from '../src/status';
+import { Consent, PrivacyInfo, usePrivacyNotice } from '../src/consent';
+import { AuthLabel, SmsConsentSource } from '../src/status';
 import { Button, ErrorText } from '../src/ui';
 import { AuthField, AuthScreen, PasswordRules, styles } from '../src/auth';
 
@@ -18,10 +18,12 @@ export default function Registro() {
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<RegistrationCode | null>(null);
   const [remaining, setRemaining] = useState(0);
-  const notice = usePrivacyNotice();
+  const notice = usePrivacyNotice(setError);
+  const [smsAccepted, setSmsAccepted] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => {
     setError('');
+    if (key === 'phone' && formatPhone(value) !== formatPhone(form.phone)) setSmsAccepted(false);
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -45,9 +47,15 @@ export default function Registro() {
     if (documentNumber.length < 6 || documentNumber.length > 20) return setError('Revisá el documento.');
     if (!phone) return setError('Ingresá un celular válido con código de área.');
     if (!notice || !accepted) return setError('Leé y aceptá el aviso de privacidad para continuar.');
+    if (!notice.smsNoticeReady) return setError(AuthLabel.SmsUnavailable);
+    if (!smsAccepted) return setError(AuthLabel.SmsConsentRequired);
+    setSmsAccepted(false);
     setBusy(true);
     try {
-      const sms = await sendRegistrationCode({ documentNumber, phone, privacyVersion: notice.version });
+      const sms = await sendRegistrationCode({
+        documentNumber, phone, privacyVersion: notice.version,
+        smsAccepted, source: SmsConsentSource.Mobile, smsNoticeId: notice.smsNoticeId,
+      });
       setForm({ ...form, documentNumber, phone, code: '' });
       setRemaining(sms.resendAfterSeconds);
       setChallenge(sms);
@@ -87,10 +95,25 @@ export default function Registro() {
 
   function editDetails() {
     setChallenge(null);
+    setSmsAccepted(false);
     setRemaining(0);
     setError('');
     setForm({ ...form, password: '', confirm: '', code: '' });
   }
+
+  if (notice && !notice.smsNoticeReady) {
+    return (
+      <AuthScreen title={AuthLabel.CreatePatient} subtitle={AuthLabel.SmsUnavailable}>
+        <Button label={AuthLabel.GuestNoSms} onPress={() => router.replace('/reservar')} />
+        <Text accessibilityRole="link" style={styles.switch} onPress={() => router.replace('/ingreso')}>{AuthLabel.SignIn}</Text>
+      </AuthScreen>
+    );
+  }
+
+  const smsConsent = notice && (
+    <Consent hideLink={!challenge} notice={busy ? null : notice} label={notice.smsConsentText} accepted={smsAccepted}
+      onChange={(value) => { setError(''); setSmsAccepted(value); }} />
+  );
 
   return (
     <AuthScreen key={challenge ? 'verification' : 'details'}
@@ -107,29 +130,37 @@ export default function Registro() {
             value={form.code} onChangeText={set('code')} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
             <Text accessibilityRole="button" style={styles.switch} disabled={busy} onPress={editDetails}>Editar datos</Text>
-            <Text accessibilityRole="button" style={[styles.switch, !!remaining && { opacity: 0.7 }]}
-              disabled={busy || remaining > 0} onPress={() => void sendCode()}>
+            <Text accessibilityRole="button" style={[styles.switch, (!!remaining || !smsAccepted) && { opacity: 0.7 }]}
+              disabled={busy || remaining > 0 || !smsAccepted} onPress={() => void sendCode()}>
               {remaining ? 'Reenviar en ' + remaining + ' s' : 'Reenviar código'}
             </Text>
           </View>
+          {!remaining && smsConsent}
           <AuthField label="Contraseña" autoComplete="new-password" secureTextEntry value={form.password} onChangeText={set('password')} />
           <AuthField label="Confirmar contraseña" autoComplete="new-password" secureTextEntry value={form.confirm} onChangeText={set('confirm')} />
           <PasswordRules password={form.password} confirm={form.confirm} />
         </>
       ) : (
         <>
-          <AuthField label="Nombre" autoCapitalize="words" maxLength={80} editable={!busy} value={form.firstName} onChangeText={set('firstName')} />
-          <AuthField label="Apellido" autoCapitalize="words" maxLength={80} editable={!busy} value={form.lastName} onChangeText={set('lastName')} />
-          <AuthField label="Documento" autoComplete="username" maxLength={20} editable={!busy} value={form.documentNumber} onChangeText={set('documentNumber')} />
+          <PrivacyInfo notice={notice} />
+          <AuthField label="Nombre" autoCapitalize="words" maxLength={80} editable={!busy && !!notice} value={form.firstName} onChangeText={set('firstName')} />
+          <AuthField label="Apellido" autoCapitalize="words" maxLength={80} editable={!busy && !!notice} value={form.lastName} onChangeText={set('lastName')} />
+          <AuthField label="Documento" autoComplete="username" maxLength={20} editable={!busy && !!notice} value={form.documentNumber} onChangeText={set('documentNumber')} />
           <AuthField label="Celular (obligatorio)" keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" maxLength={30}
-            editable={!busy} value={form.phone} onChangeText={set('phone')} onBlur={() => { const phone = formatPhone(form.phone); if (phone) set('phone')(phone); }} />
-          <Text style={styles.hint}>Te enviaremos un código por SMS. Administración también usa este número para confirmar turnos y avisarte de cambios o cancelaciones.</Text>
-          <Consent notice={busy ? null : notice} accepted={accepted} onChange={setAccepted} />
+            editable={!busy && !!notice} value={form.phone} onChangeText={set('phone')} onBlur={() => { const phone = formatPhone(form.phone); if (phone) set('phone')(phone); }} />
+          <Text style={styles.hint}>Necesitás un SMS para crear tu cuenta. Administración usa este número para confirmar turnos y avisarte de cambios o cancelaciones.</Text>
+          <Consent hideLink notice={busy ? null : notice} accepted={accepted} onChange={setAccepted} />
+          {smsConsent}
         </>
       )}
       <ErrorText text={error} />
-      <Button label={challenge ? AuthLabel.CreatePatient : 'Enviar código por SMS'} disabled={busy}
+      <Button label={challenge ? AuthLabel.CreatePatient : 'Enviar código por SMS'} disabled={busy || !notice}
         onPress={() => void (challenge ? submit() : sendCode())} />
+      {!challenge && (
+        <Text accessibilityRole="link" style={styles.switch} disabled={busy} onPress={() => router.push('/reservar')}>
+          {AuthLabel.GuestNoSms}
+        </Text>
+      )}
       <Text accessibilityRole="link" style={styles.switch} disabled={busy}
         onPress={() => router.replace({ pathname: '/ingreso', params: { desde: params.desde ?? '' } })}>
         ¿Ya tenés cuenta? {AuthLabel.SignIn}

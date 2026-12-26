@@ -104,6 +104,7 @@
               }
             } @else if (step() === Step.Data) {
               <form class="ask" (ngSubmit)="continueData()">
+                <ui-consent [notice]="notice()" [infoOnly]="true" />
                 <ui-field label="Nombre"><input name="firstName" [(ngModel)]="firstName" autocomplete="given-name" required /></ui-field>
                 <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" autocomplete="family-name" required /></ui-field>
                 <ui-field label="Documento"><input name="documentNumber" [(ngModel)]="documentNumber" required maxlength="20" /></ui-field>

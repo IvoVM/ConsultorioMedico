@@ -1,13 +1,12 @@
 using ClinicaSaaS.Domain;
-using Microsoft.EntityFrameworkCore;
 
 namespace ClinicaSaaS.Services;
 
-// The privacy notice every form shows before taking personal data (Ley 25.326, art. 6) and the record that the
-// person agreed to it. Health data is sensitive (art. 2 and 7), so nobody's data is kept without that record.
+// General consent and the information provided before collecting patient data (Ley 25.326, art. 6).
+// Each SMS request has a separate receipt, including abandoned signups.
 public class PrivacyService(
     IClinicSettingsStore settings,
-    IOrganizationStore organization,
+    PhonePrivacySettings phonePrivacy,
     IConsentStore consents,
     IBookingRequestStore requests,
     IWaitlistStore waitlist,
@@ -16,7 +15,8 @@ public class PrivacyService(
     TimeProvider clock)
 {
     // Change it whenever the text below changes what a person agrees to: older agreements keep the version they read.
-    public const string NoticeVersion = "2026-12-22.1";
+    public const string NoticeVersion = "2026-12-26.1";
+    public const int SmsProofDays = 90;
 
     // How long a request that never became an appointment, or a closed waitlist entry, is kept before deletion.
     public const int ClosedRequestDays = 90;
@@ -24,38 +24,46 @@ public class PrivacyService(
     public async Task<PrivacyNoticeDto> NoticeAsync(CancellationToken ct)
     {
         var clinic = await settings.GetAsync(ct);
-        var address = await organization.Locations
-            .Where(l => l.IsActive && l.Address != "")
-            .OrderBy(l => l.Name)
-            .Select(l => l.Address)
-            .FirstOrDefaultAsync(ct);
-        var name = clinic.Name;
-        var where = address is null ? name : $"{name}, {address}";
+        var controller = string.IsNullOrWhiteSpace(phonePrivacy.ControllerName) ? clinic.Name : phonePrivacy.ControllerName;
+        var address = !string.IsNullOrWhiteSpace(phonePrivacy.ControllerAddress)
+            ? $", con domicilio en {phonePrivacy.ControllerAddress},"
+            : phonePrivacy.Simulated ? " (demo, usá datos ficticios)" : " (domicilio pendiente de configurar)";
         var contact = string.IsNullOrWhiteSpace(clinic.PrivacyContact)
-            ? "en la recepción del consultorio"
-            : $"escribiendo o llamando a {clinic.PrivacyContact}";
-        return new PrivacyNoticeDto(NoticeVersion, name,
+            ? "en recepción" : $"a través de {clinic.PrivacyContact}";
+        var summary = $"{controller}{address} es responsable de tus datos. Podés consultarlos, corregirlos o pedir su eliminación {contact}.";
+        var smsText = $"Uso este celular y autorizo a {controller} a enviarme un único código por SMS mediante Twilio. Sin publicidad.";
+        var processing = phonePrivacy.Simulated
+            ? "Estás en una demostración. El código es simulado y tu número no se envía a Twilio."
+            : phonePrivacy.SmsNoticeReady
+                ? $"El número puede procesarse en {phonePrivacy.SmsProcessingCountries}."
+                : "El envío de SMS está deshabilitado hasta completar los datos del responsable y los países de tratamiento.";
+        PrivacySectionDto[] sections =
         [
-            new("Quién usa tus datos",
-                $"{where} es responsable de la base de datos de pacientes. El sistema donde se guardan lo opera un proveedor que trata los datos solo por cuenta del consultorio y no los usa para nada más."),
-            new("Qué datos y para qué",
-                "Usamos tu nombre, documento, cobertura y los datos de tus turnos para gestionar las reservas, atenderte y cobrar la consulta. Administración usa tu teléfono para confirmar turnos y avisarte si se reprograman o cancelan. No usamos tus datos para publicidad ni los compartimos con terceros con ese fin."),
+            new("Responsable y finalidad",
+                $"{controller}{address} es responsable de la base de pacientes de {clinic.Name}. El proveedor del sistema procesa los datos por cuenta del consultorio. Usamos tu nombre, documento, cobertura y datos de tus turnos para gestionar reservas, atenderte y cobrar la consulta."),
+            new("Teléfono de contacto",
+                "Administración usa tu teléfono para confirmar, reprogramar o cancelar turnos. También lo usamos para limitar solicitudes pendientes y evitar abusos en el envío de códigos. Si es incorrecto, podés perderte avisos o el código puede llegar a otra persona. No usamos tus datos para publicidad ni los compartimos para ese fin. El contacto de emergencia es opcional y solo puede informarse si esa persona aceptó que la llamemos en una emergencia."),
             new("Qué es obligatorio",
-                "Para crear una cuenta o solicitar un turno en el portal, el consultorio requiere nombre, apellido, documento y un teléfono de contacto. Para registrarte por tu cuenta necesitás un celular que pueda recibir un código por SMS. Sin esos datos no podés completar el trámite en línea. Si el número es incorrecto, podrías perderte avisos sobre tu turno. Si no indicás una obra social, el turno será particular."),
+                "Para crear una cuenta o pedir turno en línea, el consultorio requiere nombre, apellido, documento y teléfono. Sin ellos no podés completar el trámite en línea. Si no indicás obra social, el turno será particular. Para crear la cuenta necesitás además un celular y autorizar el SMS. Si preferís no recibirlo, podés reservar sin cuenta con un teléfono de contacto o consultar en recepción."),
+            new("Código de verificación",
+                $"Al pedir un código, autorizás que Twilio y los operadores de telefonía reciban tu número para entregar ese SMS. {processing} No les enviamos tu documento ni datos clínicos. Cada autorización vale para un solo envío. Tu operador puede aplicar cargos. El código solo confirma acceso al celular. Para consultar tu historia clínica verificamos tu identidad por separado."),
             new("Datos de salud",
-                "La especialidad que pedís y lo que se escribe en tu historia clínica son datos sensibles. Nadie está obligado a darlos, pero sin ellos no podemos atenderte. Solo los leen vos y los profesionales que te atienden, bajo secreto profesional."),
-            new("Quién más los recibe",
-                "Para verificar tu celular al registrarte, compartimos el número con Twilio y los operadores de telefonía que entregan el SMS. No les enviamos tu documento ni tus datos clínicos. Tu obra social, si la usás, recibe lo necesario para autorizar y facturar la prestación. Una autoridad los recibe solo cuando una ley lo exige."),
+                "La especialidad que pedís y lo que se escribe en tu historia clínica son datos sensibles. Nadie está obligado a darlos, pero sin los datos necesarios podríamos no poder atenderte. El personal autorizado debe respetar la confidencialidad."),
+            new("Otros destinatarios",
+                "Tu obra social, si la usás, recibe lo necesario para autorizar y facturar la prestación. Una autoridad los recibe solo cuando una ley lo exige."),
             new("Cuánto tiempo los guardamos",
                 $"La historia clínica, al menos diez años desde tu última atención (Ley 26.529, art. 18). Los comprobantes, el plazo que fija la ley fiscal. Una solicitud que no llegó a turno y un lugar en la lista de espera que ya se cerró se borran a los {ClosedRequestDays} días."),
+            new("Constancia del SMS",
+                $"Incluso si no terminás el alta, guardamos una constancia para atender consultas y acreditar tu autorización. Se elimina en la limpieza diaria al cumplir {SmsProofDays} días. Incluye fecha, canal, texto autorizado, versión del aviso, un identificador protegido del número y si se verificó. No incluye el código, el documento ni el teléfono en claro."),
             new("Tus derechos",
-                $"Podés pedir ver, corregir, actualizar o borrar tus datos {contact}. La historia clínica no se borra: la ley obliga a guardarla al menos diez años (Ley 26.529, art. 18)."),
+                $"Podés pedir ver, corregir, actualizar o borrar tus datos y retirar tu consentimiento en cualquier momento {contact}. El retiro no afecta el tratamiento anterior. Conservamos los registros que la ley exige durante el plazo obligatorio."),
             new("Ley 25.326",
-                "El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. La Agencia de Acceso a la Información Pública, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.")
-        ]);
+                "El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. LA AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.")
+        ];
+        return new(NoticeVersion, clinic.Name, sections, summary, smsText,
+            SmsConsent.NoticeIdFor(NoticeVersion, summary, smsText, sections), phonePrivacy.SmsNoticeReady);
     }
 
-    // The person read this version of the notice and agreed. Throws when they did not, or read an older one.
     // Deletes online requests that never became an appointment and closed waitlist entries older than the limit.
     public async Task<(int Requests, int Waitlist)> PurgeExpiredAsync(CancellationToken ct)
     {

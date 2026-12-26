@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { formatPhone } from '../../src/account';
 import { api, type PatientCard } from '../../src/api';
 import { colors, type } from '../../src/theme';
-import { Consent, staffConsentLabel, usePrivacyNotice } from '../../src/consent';
+import { Consent, PhoneHint, PrivacyInfo, staffConsentLabel, usePrivacyNotice } from '../../src/consent';
 import { Button, Card, ErrorText, Field, Screen } from '../../src/ui';
 
 export default function Pacientes() {
@@ -31,12 +31,14 @@ export default function Pacientes() {
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.documentNumber} · {item.phone}</Text>
         </Card>
       ))}
+      <PrivacyInfo notice={notice} />
       <Field label="Nombre" value={form.firstName} onChangeText={set('firstName')} />
       <Field label="Apellido" value={form.lastName} onChangeText={set('lastName')} />
       <Field label="Documento" value={form.documentNumber} onChangeText={set('documentNumber')} />
       <Field label="Nacimiento" placeholder="AAAA-MM-DD" value={form.birthDate} onChangeText={set('birthDate')} />
-      <Field label="Teléfono" keyboardType="phone-pad" placeholder="+54 11 00000000" value={form.phone} onChangeText={set('phone')} onBlur={() => { const formatted = formatPhone(form.phone); if (formatted) set('phone')(formatted); }} />
-      <Consent notice={notice} accepted={informed} onChange={setInformed} label={staffConsentLabel} />
+      <Field label="Teléfono (obligatorio)" keyboardType="phone-pad" placeholder="+54 11 00000000" value={form.phone} onChangeText={set('phone')} onBlur={() => { const formatted = formatPhone(form.phone); if (formatted) set('phone')(formatted); }} />
+      <PhoneHint />
+      <Consent hideLink notice={notice} accepted={informed} onChange={setInformed} label={staffConsentLabel} />
       <ErrorText text={error} />
       {password ? <Text style={{ fontFamily: type.sansBold, color: colors.deep }}>Clave temporal: {password}</Text> : null}
       <Button

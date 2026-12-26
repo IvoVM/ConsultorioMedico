@@ -12,6 +12,7 @@ export * from './models/change-password-command';
 export * from './models/patient-profile-dto';
 export * from './models/update-patient-profile-command';
 export * from './models/token-dto';
+export * from './models/sms-consent-source';
 export * from './models/send-registration-code-command';
 export * from './models/registration-code-dto';
 export * from './models/register-patient-command';

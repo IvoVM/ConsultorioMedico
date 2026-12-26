@@ -223,6 +223,13 @@ public static class DependencyInjection
             })
             .AddEntityFrameworkStores<TenantDbContext>();
 
+        services.AddSingleton(provider => new PhonePrivacySettings(
+            configuration["Privacy:ControllerName"]?.Trim(),
+            configuration["Privacy:ControllerAddress"]?.Trim(),
+            configuration["Privacy:SmsProcessingCountries"]?.Trim(),
+            provider.GetRequiredService<IHostEnvironment>().IsDevelopment() &&
+            provider.GetRequiredService<ICurrentTenant>().Slug == ClinicSeeder.DemoSlug &&
+            !configuration.GetSection("Twilio").Exists()));
         services.AddScoped<IRegistrationSms, RegistrationSms>();
         services.AddMemoryCache();
         services.AddHttpClient<TwilioVerify>(client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -230,9 +237,7 @@ public static class DependencyInjection
             .RemoveAllLoggers();
         services.AddScoped<ISmsGateway>(provider =>
         {
-            var environment = provider.GetRequiredService<IHostEnvironment>();
-            var demo = provider.GetRequiredService<ICurrentTenant>().Slug == ClinicSeeder.DemoSlug;
-            if (environment.IsDevelopment() && demo && !configuration.GetSection("Twilio").Exists())
+            if (provider.GetRequiredService<PhonePrivacySettings>().Simulated)
                 return ActivatorUtilities.CreateInstance<DemoSmsGateway>(provider);
             return provider.GetRequiredService<TwilioVerify>();
         });

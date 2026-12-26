@@ -13,7 +13,7 @@ internal sealed class DemoSmsGateway(IMemoryCache codes) : ISmsGateway
         var id = Guid.NewGuid().ToString("N");
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
         codes.Set(id, code, TimeSpan.FromMinutes(10));
-        Console.WriteLine($"[DEMO SMS] ***{destination[^2..]} · {code}");
+        Console.WriteLine($"[DEMO SMS] {code}");
         return Task.FromResult(id);
     }
 

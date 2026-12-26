@@ -1,6 +1,6 @@
 import type { BackgroundKind, ClinicalEntryKind } from './clinical';
 import { sessionStore, type Session } from './session';
-import type { InvoiceStatus, LoginAccount, PaymentMethod } from './status';
+import type { InvoiceStatus, LoginAccount, PaymentMethod, SmsConsentSource } from './status';
 
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
 
@@ -21,7 +21,7 @@ export type TokenDto = {
 
 export type Clinic = { slug: string; name: string };
 // The privacy notice a person reads before giving their data; its version is what they agree to.
-export type PrivacyNotice = { version: string; clinic: string; sections: { title: string; body: string }[] };
+export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; sections: { title: string; body: string }[] };
 export type Location = { id: string; name: string; address: string; isActive: boolean };
 export type Specialty = { id: string; name: string };
 export type Service = { id: string; locationId: string; name: string };
@@ -258,7 +258,7 @@ export async function changeTemporaryPassword(token: string, password: string) {
 export type RegistrationCode = { challengeId: string; resendAfterSeconds: number; simulated: boolean };
 type RegistrationContact = { documentNumber: string; phone: string; privacyVersion: string };
 
-export function sendRegistrationCode(body: RegistrationContact) {
+export function sendRegistrationCode(body: RegistrationContact & { smsAccepted: boolean; source: SmsConsentSource; smsNoticeId: string }) {
   return request<RegistrationCode>('/api/acceso/registro/codigo', {
     method: 'POST', body: JSON.stringify(body),
   }, false);

@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { api } from '../../src/api';
+import { PhoneHint, PrivacyInfo, usePrivacyNotice } from '../../src/consent';
+import { TenantRole } from '../../src/role';
 import { formatPhone } from '../../src/account';
 import { sessionStore, useSession } from '../../src/session';
 import { colors, type } from '../../src/theme';
@@ -9,6 +11,8 @@ import { Button, ErrorText, Field, Screen } from '../../src/ui';
 
 export default function Perfil() {
   const { current } = useSession();
+  const notice = usePrivacyNotice();
+  const patient = current?.role === TenantRole.Patient;
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [documentNumber, setDocumentNumber] = useState('');
@@ -92,10 +96,12 @@ export default function Perfil() {
       <ErrorText text={error} />
       {loading ? null : (
         <>
+          {patient && <PrivacyInfo notice={notice} />}
           <Field label="Nombre" value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
           <Field label="Apellido" value={lastName} onChangeText={setLastName} autoComplete="family-name" />
           <Field label="Documento" value={documentNumber} editable={false} />
-          <Field label="Teléfono" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" />
+          <Field label={patient ? 'Teléfono (obligatorio)' : 'Teléfono (opcional)'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" />
+          <PhoneHint staff={!patient} />
           {saved ? <Text style={{ fontFamily: type.sans, color: colors.deep }}>{saved}</Text> : null}
           <Button label={saving ? 'Guardando…' : 'Guardar'} disabled={saving} onPress={() => void save()} />
           <Text style={{ fontFamily: type.serif, fontSize: 24, color: colors.deep, marginTop: 24 }}>Cerrar la cuenta</Text>

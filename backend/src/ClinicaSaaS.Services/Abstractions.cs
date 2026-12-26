@@ -41,8 +41,8 @@ public interface IRefreshSessionStore
 public interface IRegistrationSms
 {
     Task PurgeExpiredAsync(CancellationToken ct);
-    Task<RegistrationCodeDto> SendAsync(string document, string phone, CancellationToken ct);
-    Task VerifyAsync(string document, string phone, Guid challengeId, string code, CancellationToken ct);
+    Task<RegistrationCodeDto> SendAsync(string document, string phone, SmsConsent consent, CancellationToken ct);
+    Task VerifyAsync(string document, string phone, Guid challengeId, string code, string noticeId, CancellationToken ct);
 }
 
 public interface ITenantUserStore

@@ -51,6 +51,7 @@
       <fieldset id="identity" class="record-section">
         <legend>Datos personales</legend>
         <div class="grid gap-4 sm:grid-cols-2">
+          <ui-consent class="col-span-full" [infoOnly]="true" [notice]="notice()" />
           <ui-field label="Nombre"><input name="firstName" required maxlength="80" autocomplete="off" [(ngModel)]="f.firstName" /></ui-field>
           <ui-field label="Apellido"><input name="lastName" required maxlength="80" autocomplete="off" [(ngModel)]="f.lastName" /></ui-field>
           <ui-field label="Documento"><input name="documentNumber" required maxlength="20" inputmode="numeric" [(ngModel)]="f.documentNumber" /></ui-field>

@@ -6,7 +6,7 @@ import { api, hora, type AppointmentType, type Insurer, type Slot, type Specialt
 import { TenantRole } from './role';
 import { AuthFrom, AuthLabel } from './status';
 import { useSession } from './session';
-import { Consent, usePrivacyNotice } from './consent';
+import { Consent, PhoneHint, PrivacyInfo, usePrivacyNotice } from './consent';
 import { colors, type } from './theme';
 import { Button, Empty, ErrorText, Field, Option, Screen } from './ui';
 
@@ -428,10 +428,12 @@ export function BookScreen() {
           ) : null}
           {step === Step.Data ? (
             <>
+              <PrivacyInfo notice={notice} />
               <Field label="Nombre" value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
               <Field label="Apellido" value={lastName} onChangeText={setLastName} autoComplete="family-name" />
               <Field label="Documento" value={documentNumber} onChangeText={setDocumentNumber} maxLength={20} />
-              <Field label="Teléfono" keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" value={phone} onChangeText={setPhone} onBlur={() => { const formatted = formatPhone(phone); if (formatted) setPhone(formatted); }} />
+              <Field label="Teléfono (obligatorio)" keyboardType="phone-pad" placeholder="+54 11 00000000" autoComplete="tel" value={phone} onChangeText={setPhone} onBlur={() => { const formatted = formatPhone(phone); if (formatted) setPhone(formatted); }} />
+              <PhoneHint />
               <Button label="Continuar" onPress={continueData} />
             </>
           ) : null}

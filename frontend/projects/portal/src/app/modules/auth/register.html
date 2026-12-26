@@ -19,10 +19,13 @@
       </ui-field>
       <div class="auth-code-actions">
         <button class="auth-link" type="button" (click)="editDetails()" [disabled]="loading()">Editar datos</button>
-        <button class="auth-link" type="button" (click)="sendCode()" [disabled]="loading() || remaining() > 0">
+        <button class="auth-link" type="button" (click)="sendCode()" [disabled]="loading() || remaining() > 0 || !smsAccepted()">
           @if (remaining()) { Reenviar en {{ remaining() }} s } @else { Reenviar código }
         </button>
       </div>
+      @if (!remaining() && notice(); as current) {
+        <ui-consent [notice]="current" [label]="current.smsConsentText" [(accepted)]="smsAccepted" />
+      }
       <div class="auth-fields">
         <ui-field label="Contraseña">
           <ui-password><input name="password" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></ui-password>
@@ -36,20 +39,33 @@
       <header>
         <p class="auth-step">Paso 1 de 2</p>
         <h1>{{ label.CreatePatient }}</h1>
-        <p>{{ fromRequest() ? 'Revisá los datos de tu solicitud antes de continuar.' : 'Completá tus datos para pedir y consultar tus turnos.' }}</p>
+        @if (fromRequest()) { <p>Revisá los datos de tu solicitud antes de continuar.</p> }
       </header>
-      <fieldset class="auth-fields" [disabled]="loading()">
-        <ui-field label="Nombre"><input #firstNameInput name="firstName" [(ngModel)]="firstName" required maxlength="80" autocomplete="given-name" /></ui-field>
-        <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required maxlength="80" autocomplete="family-name" /></ui-field>
-        <ui-field label="Documento">
-          <input name="username" [(ngModel)]="documentNumber" required maxlength="20" autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
-        </ui-field>
-        <ui-phone-field [(phone)]="phone" [registration]="true" />
-        <ui-consent class="col-span-full" [notice]="notice()" [(accepted)]="accepted" />
-      </fieldset>
+      <ui-consent [notice]="notice()" [infoOnly]="true" />
+      @if (notice() && !notice()?.smsNoticeReady) {
+        <p role="status">{{ label.SmsUnavailable }}</p>
+      } @else {
+        <fieldset class="auth-fields" [disabled]="loading() || !notice()?.smsNoticeReady">
+          <ui-field label="Nombre"><input #firstNameInput name="firstName" [(ngModel)]="firstName" required maxlength="80" autocomplete="given-name" /></ui-field>
+          <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required maxlength="80" autocomplete="family-name" /></ui-field>
+          <ui-field label="Documento">
+            <input name="username" [(ngModel)]="documentNumber" required maxlength="20" autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
+          </ui-field>
+          <ui-phone-field [phone]="phone" (phoneChange)="phone = $event; smsAccepted.set(false)" [registration]="true" />
+          <ui-consent class="col-span-full" [notice]="notice()" [hideLink]="true" [(accepted)]="accepted" />
+          @if (notice(); as current) {
+            <ui-consent class="col-span-full" [notice]="current" [hideLink]="true" [label]="current.smsConsentText" [(accepted)]="smsAccepted" />
+          }
+        </fieldset>
+      }
     }
     @if (error()) { <p role="alert">{{ error() }}</p> }
-    <ui-button type="submit" [loading]="loading()">{{ challenge() ? label.CreatePatient : 'Enviar código por SMS' }}</ui-button>
+    @if (!notice() || notice()?.smsNoticeReady) {
+      <ui-button type="submit" [disabled]="!notice()?.smsNoticeReady" [loading]="loading()">{{ challenge() ? label.CreatePatient : 'Enviar código por SMS' }}</ui-button>
+    }
+    @if (!fromRequest() && !challenge()) {
+      <a class="auth-link text-center" [routerLink]="paths.Reservar">{{ label.GuestNoSms }}</a>
+    }
     <p class="auth-switch">¿Ya tenés cuenta? <a [routerLink]="paths.Ingreso" [info]="loginDraft()" class="auth-link">{{ label.SignIn }}</a></p>
   </form>
   <aside class="auth-aside">

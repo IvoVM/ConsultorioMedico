@@ -2,6 +2,10 @@
 import type { PrivacySectionDto } from './privacy-section-dto';
 
 export interface PrivacyNoticeDto {
+  smsNoticeReady: boolean;
+  phoneSummary: string;
+  smsConsentText: string;
+  smsNoticeId: string;
   version: string;
   clinic: string;
   sections: PrivacySectionDto[];

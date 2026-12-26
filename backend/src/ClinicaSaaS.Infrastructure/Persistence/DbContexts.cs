@@ -50,6 +50,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     public DbSet<CardSettlement> CardSettlements => Set<CardSettlement>();
     public DbSet<CardSettlementLine> CardSettlementLines => Set<CardSettlementLine>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    internal DbSet<SmsConsentReceipt> SmsConsentReceipts => Set<SmsConsentReceipt>();
     internal DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<ClinicSettings> ClinicSettings => Set<ClinicSettings>();
@@ -63,6 +64,15 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<SmsConsentReceipt>(e =>
+        {
+            e.HasIndex(x => x.AcceptedAt);
+            e.HasIndex(x => x.PhoneKey);
+            e.Property(x => x.PhoneKey).HasMaxLength(64);
+            e.Property(x => x.NoticeVersion).HasMaxLength(20);
+            e.Property(x => x.NoticeId).HasMaxLength(64);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(16);
+        });
         builder.Entity<RegistrationChallenge>(e =>
         {
             e.HasKey(x => x.PhoneKey);

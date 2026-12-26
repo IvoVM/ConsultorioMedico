@@ -7,11 +7,14 @@ export const patientConsentLabel = 'Leí el aviso de privacidad y acepto que el 
 export const staffConsentLabel = 'Le conté al paciente el aviso de privacidad y aceptó que carguemos sus datos.';
 
 // Loads the clinic's privacy notice; its version is what the person agrees to.
-export function usePrivacyNotice() {
+export function usePrivacyNotice(onError?: (message: string) => void) {
   const [notice, setNotice] = useState<PrivacyNotice | null>(null);
   useEffect(() => {
-    api.privacyNotice().then(setNotice).catch(() => setNotice(null));
-  }, []);
+    api.privacyNotice().then(setNotice).catch(() => {
+      setNotice(null);
+      onError?.('No pudimos cargar el aviso de privacidad. Volvé a intentarlo más tarde.');
+    });
+  }, [onError]);
   return notice;
 }
 
@@ -21,17 +24,19 @@ export function Consent({
   accepted,
   onChange,
   label = patientConsentLabel,
+  hideLink = false,
 }: {
   notice: PrivacyNotice | null;
   accepted: boolean;
   onChange: (value: boolean) => void;
   label?: string;
+  hideLink?: boolean;
 }) {
-  const [reading, setReading] = useState(false);
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="checkbox"
+        accessibilityLabel={label}
         accessibilityState={{ checked: accepted, disabled: !notice }}
         disabled={!notice}
         onPress={() => onChange(!accepted)}
@@ -41,8 +46,27 @@ export function Consent({
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={styles.text} onPress={() => notice && onChange(!accepted)}>{label}</Text>
-        <Text accessibilityRole="link" style={styles.link} onPress={() => notice && setReading(true)}>Leer el aviso de privacidad</Text>
+        {!hideLink && <PrivacyInfo notice={notice} linkOnly />}
       </View>
+    </View>
+  );
+}
+
+export function PhoneHint({ staff = false }: { staff?: boolean }) {
+  return (
+    <Text style={styles.text}>
+      {staff ? 'Para que el consultorio pueda comunicarse con vos por temas de trabajo.'
+        : 'Administración necesita este número para confirmar turnos y avisar si se reprograman o cancelan. Sin publicidad.'}
+    </Text>
+  );
+}
+
+export function PrivacyInfo({ notice, linkOnly = false }: { notice: PrivacyNotice | null; linkOnly?: boolean }) {
+  const [reading, setReading] = useState(false);
+  return (
+    <View style={{ gap: 4 }}>
+      {!linkOnly && <Text style={styles.text}>{notice?.phoneSummary}</Text>}
+      <Text accessibilityRole="link" style={styles.link} disabled={!notice} onPress={() => setReading(true)}>Leer el aviso de privacidad</Text>
       <Modal visible={reading && !!notice} animationType="slide" onRequestClose={() => setReading(false)}>
         <ScrollView contentContainerStyle={styles.sheet}>
           <Text style={styles.title}>Aviso de privacidad</Text>

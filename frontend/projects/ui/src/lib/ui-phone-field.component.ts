@@ -13,15 +13,17 @@ import { UiField } from './ui-field.component';
         [attr.name]="kind() === 'emergency' ? 'emergencyPhone' : 'phone'"
         [attr.autocomplete]="kind() === 'patient' || kind() === 'staff' ? 'tel' : 'off'"
         [ngModel]="phone()" (ngModelChange)="phone.set($event)" (blur)="normalize()" />
-      @if (required()) {
-        <span class="mt-1.5 block text-sm text-ink/70">
-          @if (registration()) {
-            Te enviaremos un código por SMS. Administración también usa este número para confirmar turnos y avisarte de cambios o cancelaciones.
-          } @else {
-            Administración usa este número para confirmar turnos y avisar si se reprograman o cancelan.
-          }
-        </span>
-      }
+      <span class="mt-1.5 block text-sm text-ink/70">
+        @if (registration()) {
+          Necesitás un SMS para crear tu cuenta. Administración usa este número para confirmar turnos y avisarte de cambios o cancelaciones.
+        } @else if (required()) {
+          Administración necesita este número para confirmar turnos y avisar si se reprograman o cancelan. Sin publicidad.
+        } @else if (kind() === 'emergency') {
+          Solo para emergencias y con permiso de esa persona.
+        } @else {
+          Para que el consultorio pueda comunicarse con vos por temas de trabajo.
+        }
+      </span>
     </ui-field>
   `,
 })

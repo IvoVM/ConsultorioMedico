@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
-import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
+import { ClinicService, PrivacyNoticeDto, AuthService, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
+import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
 import { OwnProfile } from './own-profile';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  imports: [FormsModule, UiAvatar, UiIcon, UiButton, UiField, UiPhoneField, UiSkeleton],
+  imports: [FormsModule, UiAvatar, UiIcon, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton],
   templateUrl: './profile.html',
 })
 export class ProfilePage {
@@ -25,7 +25,10 @@ export class ProfilePage {
   documentNumber = '';
   phone = '';
 
+  readonly notice = signal<PrivacyNoticeDto | null>(null);
+
   constructor() {
+    if (this.patient) inject(ClinicService).privacyNotice().subscribe({ next: (notice) => this.notice.set(notice) });
     void this.load();
   }
 

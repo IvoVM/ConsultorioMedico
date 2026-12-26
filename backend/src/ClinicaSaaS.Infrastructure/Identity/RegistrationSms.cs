@@ -13,7 +13,8 @@ internal interface ISmsGateway
     Task<bool> CheckAsync(string verificationId, string code, CancellationToken ct);
 }
 
-internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, JwtOptions jwt, ICurrentTenant tenant, TimeProvider clock)
+internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, JwtOptions jwt, ICurrentTenant tenant,
+    PhonePrivacySettings settings, TimeProvider clock)
     : IRegistrationSms
 {
     private const int ResendSeconds = 60;
@@ -26,14 +27,18 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
     private string Index(string value) =>
         Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(value)));
 
-    public Task PurgeExpiredAsync(CancellationToken ct)
+    public async Task PurgeExpiredAsync(CancellationToken ct)
     {
-        var cutoff = clock.GetUtcNow() - Lifetime;
-        return db.RegistrationChallenges.Where(c => c.SentAt <= cutoff).ExecuteDeleteAsync(ct);
+        var now = clock.GetUtcNow();
+        var cutoff = now - Lifetime;
+        var receiptCutoff = now.AddDays(-PrivacyService.SmsProofDays);
+        await db.SmsConsentReceipts.Where(r => r.AcceptedAt <= receiptCutoff).ExecuteDeleteAsync(ct);
+        await db.RegistrationChallenges.Where(c => c.SentAt <= cutoff).ExecuteDeleteAsync(ct);
     }
 
-    public async Task<RegistrationCodeDto> SendAsync(string document, string phone, CancellationToken ct)
+    public async Task<RegistrationCodeDto> SendAsync(string document, string phone, SmsConsent consent, CancellationToken ct)
     {
+        if (!settings.SmsNoticeReady) throw new SmsUnavailableException();
         var destination = phone.Replace(" ", "");
         if (destination.Length != 13 || !destination.StartsWith("+54") || !destination[3..].All(char.IsAsciiDigit))
             throw new BusinessRuleException("Escribí un número de celular argentino con código de área.");
@@ -59,6 +64,20 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
             """, ct);
         if (reserved == 0) throw new SmsLimitException();
 
+        // This must be durable before the provider can send, including when signup is abandoned.
+        db.SmsConsentReceipts.Add(new SmsConsentReceipt
+        {
+            Id = id,
+            PhoneKey = phoneKey,
+            NoticeVersion = PrivacyService.NoticeVersion,
+            NoticeId = consent.NoticeId,
+            Text = consent.Text,
+            Source = consent.Source,
+            AcceptedAt = now,
+            Simulated = gateway.Simulated
+        });
+        await db.SaveChangesAsync(ct);
+
         var providerId = await gateway.StartAsync(destination, ct);
         var saved = await db.RegistrationChallenges.Where(c => c.PhoneKey == phoneKey && c.Id == id)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.ProviderId, providerId), ct);
@@ -66,7 +85,7 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
         return new(id, ResendSeconds, gateway.Simulated);
     }
 
-    public async Task VerifyAsync(string document, string phone, Guid challengeId, string code, CancellationToken ct)
+    public async Task VerifyAsync(string document, string phone, Guid challengeId, string code, string noticeId, CancellationToken ct)
     {
         if (challengeId == Guid.Empty || code is not { Length: 6 } || !code.All(char.IsAsciiDigit))
             throw new BusinessRuleException("Ingresá los seis dígitos del código que te enviamos por SMS.");
@@ -75,7 +94,9 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
         var documentKey = Index("document:" + challengeId + ":" + document.ToUpperInvariant());
         var cutoff = clock.GetUtcNow() - Lifetime;
         var pending = db.RegistrationChallenges.Where(c => c.PhoneKey == phoneKey && c.Id == challengeId &&
-            c.DocumentKey == documentKey && c.ProviderId != null && c.SentAt > cutoff);
+            c.DocumentKey == documentKey && c.ProviderId != null && c.SentAt > cutoff &&
+            db.SmsConsentReceipts.Any(r => r.Id == c.Id && r.PhoneKey == c.PhoneKey &&
+                r.NoticeId == noticeId && r.Simulated == gateway.Simulated && r.VerifiedAt == null));
         var counted = await pending.Where(c => c.Attempts < 5)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.Attempts, c => c.Attempts + 1), ct);
         if (counted != 1) throw new BusinessRuleException(InvalidCode);
@@ -85,9 +106,15 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
             throw new BusinessRuleException(InvalidCode);
 
         // Only one caller can consume an approval, even if two provider requests succeed.
-        var stillValid = clock.GetUtcNow() - Lifetime;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var verifiedAt = clock.GetUtcNow();
+        var stillValid = verifiedAt - Lifetime;
         var consumed = await pending.Where(c => c.SentAt > stillValid)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.ProviderId, (string?)null), ct);
         if (consumed != 1) throw new BusinessRuleException(InvalidCode);
+        var verified = await db.SmsConsentReceipts.Where(r => r.Id == challengeId && r.VerifiedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.VerifiedAt, verifiedAt), ct);
+        if (verified != 1) throw new BusinessRuleException(InvalidCode);
+        await transaction.CommitAsync(ct);
     }
 }

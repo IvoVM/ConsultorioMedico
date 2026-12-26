@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, clinicaSession, errorMessage } from 'sdk';
+import { AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, SmsConsentSource, clinicaSession, errorMessage } from 'sdk';
 import { AuthLabel, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules, formatPhone, passwordIssue } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readClinicName } from './clinic-name';
@@ -30,6 +30,7 @@ export class RegisterPage {
   readonly loading = signal(false);
   readonly notice = signal<PrivacyNoticeDto | null>(null);
   readonly accepted = signal(false);
+  readonly smsAccepted = signal(false);
   readonly challenge = signal<RegistrationCodeDto | null>(null);
   readonly remaining = signal(0);
   code = '';
@@ -40,7 +41,10 @@ export class RegisterPage {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
     void readClinicName(this.clinic).then((name) => this.clinicName.set(name));
-    this.clinic.privacyNotice().subscribe({ next: (notice) => this.notice.set(notice) });
+    this.clinic.privacyNotice().subscribe({
+      next: (notice) => this.notice.set(notice),
+      error: () => this.error.set(AuthLabel.SmsUnavailable),
+    });
     const draft = this.router.currentNavigation()?.extras.info as AuthDraft | undefined;
     this.documentNumber = draft?.documentNumber ?? '';
     this.firstName = draft?.firstName ?? '';
@@ -55,6 +59,7 @@ export class RegisterPage {
 
   editDetails() {
     this.error.set('');
+    this.smsAccepted.set(false);
     this.challenge.set(null);
     this.password = this.confirm = this.code = '';
     clearInterval(this.timer);
@@ -76,19 +81,24 @@ export class RegisterPage {
   async sendCode() {
     if (this.loading() || this.remaining()) return;
     this.error.set('');
-    const version = this.notice()?.version;
+    const notice = this.notice();
     const phone = formatPhone(this.phone);
     this.documentNumber = this.documentNumber.trim();
     if (!this.firstName.trim() || !this.lastName.trim()) return this.error.set('Completá tu nombre y apellido.');
     if (this.documentNumber.length < 6 || this.documentNumber.length > 20) return this.error.set('Revisá el documento.');
     if (!phone) return this.error.set('Ingresá un celular válido con código de área.');
-    if (!version || !this.accepted()) return this.error.set('Leé y aceptá el aviso de privacidad para continuar.');
+    if (!notice || !this.accepted()) return this.error.set('Leé y aceptá el aviso de privacidad para continuar.');
 
+    if (!notice.smsNoticeReady) return this.error.set(AuthLabel.SmsUnavailable);
+    const smsAccepted = this.smsAccepted();
+    if (!smsAccepted) return this.error.set(AuthLabel.SmsConsentRequired);
+    this.smsAccepted.set(false);
     this.phone = phone;
     this.loading.set(true);
     try {
       const challenge = await firstValueFrom(this.auth.sendRegistrationCode({
-        documentNumber: this.documentNumber, phone, privacyVersion: version,
+        documentNumber: this.documentNumber, phone, privacyVersion: notice.version,
+        smsAccepted, source: SmsConsentSource.Web, smsNoticeId: notice.smsNoticeId,
       }));
       this.code = '';
       this.challenge.set(challenge);

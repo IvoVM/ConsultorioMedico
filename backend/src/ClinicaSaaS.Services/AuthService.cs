@@ -164,13 +164,19 @@ public class AuthService(
         return await IssueAsync(user, ct);
     }
 
-    public Task<RegistrationCodeDto> SendRegistrationCodeAsync(SendRegistrationCodeCommand command, CancellationToken ct)
+    public async Task<RegistrationCodeDto> SendRegistrationCodeAsync(SendRegistrationCodeCommand command, CancellationToken ct)
     {
         PrivacyService.RequireAccepted(command.PrivacyVersion);
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
-        return sms.SendAsync(document, PhoneRules.Require(command.Phone), ct);
+        if (!command.SmsAccepted || command.Source is not { } source || !Enum.IsDefined(source))
+            throw new BusinessRuleException("Autorizá el envío de este código por SMS para seguir.");
+        var notice = await privacy.NoticeAsync(ct);
+        if (command.SmsNoticeId != notice.SmsNoticeId)
+            throw new BusinessRuleException("Cambió el aviso de privacidad. Actualizá la página y volvé a leerlo.");
+        var consent = new SmsConsent(notice.SmsNoticeId, notice.SmsConsentText, source);
+        return await sms.SendAsync(document, PhoneRules.Require(command.Phone), consent, ct);
     }
 
     public async Task<IssuedSession> RegisterPatientAsync(RegisterPatientCommand command, CancellationToken ct)
@@ -187,7 +193,8 @@ public class AuthService(
         var lastName = command.LastName.Trim();
         var phone = PhoneRules.Require(command.Phone);
         // Count even failed attempts and consume approval before opening the account transaction.
-        await sms.VerifyAsync(document, phone, command.ChallengeId, command.Code, ct);
+        var notice = await privacy.NoticeAsync(ct);
+        await sms.VerifyAsync(document, phone, command.ChallengeId, command.Code, notice.SmsNoticeId, ct);
         return await unitOfWork.InTransactionAsync(async () =>
         {
             var existing = await clients.Clients
