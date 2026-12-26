@@ -13,7 +13,7 @@
   @if (searchError()) { <p class="mt-3 text-sm text-pulse" role="alert">{{ searchError() }}</p> }
   @if (searching()) { <p class="mt-3 text-sm text-ink/60">Buscando…</p> }
   @if (matches().length) {
-    <ul class="mt-4 divide-y divide-rule overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-card)]">
+    <ul class="mt-4 divide-y divide-rule overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)]">
       @for (patient of matches(); track patient.patientId) {
         <li class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>

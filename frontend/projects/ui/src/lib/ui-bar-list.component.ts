@@ -25,7 +25,7 @@ export type BarListRow = { label: string; value: number; note?: string };
     .line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: 0.875rem; }
     .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
     .value { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .value small { margin-left: 0.4rem; font-size: 0.75rem; font-weight: 500; color: rgb(14 42 34 / 0.55); }
+    .value small { margin-left: 0.4rem; font-size: 0.75rem; font-weight: 500; color: var(--color-muted); }
     .track { margin-top: 0.35rem; height: 0.625rem; border-radius: 999px; background: var(--color-mist); }
     .bar { display: block; height: 100%; min-width: 0.5rem; border-radius: 999px; transition: width 360ms var(--ease-out-soft); transform-origin: left; animation: fill-bar 460ms var(--ease-out-soft); }
     @keyframes fill-bar { from { transform: scaleX(0); } }

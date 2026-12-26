@@ -1,11 +1,12 @@
 import { Component, ElementRef, HostListener, inject, input, output, signal, viewChild } from '@angular/core';
 import { MediaWatcherService } from './media-watcher.service';
 import { UiAvatar } from './ui-avatar.component';
+import { UiThemeToggle } from './ui-theme-toggle.component';
 import { UiIcon } from './ui-icon.component';
 
 @Component({
   selector: 'ui-page',
-  imports: [UiAvatar, UiIcon],
+  imports: [UiAvatar, UiIcon, UiThemeToggle],
   templateUrl: './ui-page.component.html',
 })
 export class UiPage {

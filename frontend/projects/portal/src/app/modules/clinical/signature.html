@@ -12,7 +12,7 @@
 } @else if (stamp(); as current) {
   <section class="mb-8 max-w-xl" aria-labelledby="stamp-title">
     <h3 id="stamp-title" class="mb-3 font-semibold">Cómo aparece en tus folios</h3>
-    <div class="flex flex-wrap items-end justify-between gap-4 rounded border border-rule bg-white p-4">
+    <div class="flex flex-wrap items-end justify-between gap-4 rounded border border-rule bg-surface p-4">
       <app-stamp [name]="current.name" [specialty]="current.specialty" [license]="current.license" [image]="image()" />
       <div class="text-sm text-ink/70">
         @if (current.hasImage) {

@@ -48,7 +48,7 @@ import { UiModal } from './ui-modal.component';
     .help-copy {
       display: grid;
       gap: 0.75rem;
-      color: rgb(14 42 34 / 0.78);
+      color: var(--color-muted);
       font-size: 0.9375rem;
       line-height: 1.55;
     }

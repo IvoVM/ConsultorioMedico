@@ -9,7 +9,7 @@
   <ui-skeleton [framed]="false" [count]="3" height="5rem" label="Cargando privacidad" />
 } @else {
   <div class="grid max-w-2xl gap-4">
-    <section class="rounded-2xl bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h3 class="font-serif text-lg tracking-tight">Lo que aceptaste</h3>
       @if (!center()!.acceptedCurrent) {
         <p class="mt-2 text-sm text-ink/75">El aviso de privacidad vigente es de una versión que todavía no aceptaste.</p>
@@ -29,7 +29,7 @@
       }
     </section>
 
-    <section class="rounded-2xl bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h3 class="font-serif text-lg tracking-tight">Tus datos</h3>
       <p class="mt-2 text-sm text-ink/75">
         Cuando vincules tu cuenta, podrás descargar los datos de tu ficha, cobertura, turnos, solicitudes, comprobantes, lo que aceptaste y quién abrió tu historia.
@@ -39,7 +39,7 @@
       <ui-button class="mt-4" variant="outlined" [loading]="busy() && !closing()" (click)="download()">Descargar mis datos</ui-button>
     </section>
 
-    <section class="rounded-2xl bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h3 class="font-serif text-lg tracking-tight">Cerrar la cuenta</h3>
       <p class="mt-2 text-sm text-ink/75">
         Se borran tus solicitudes que no llegaron a turno y tu lugar en la lista de espera, y ya no vas a poder entrar con esta cuenta.

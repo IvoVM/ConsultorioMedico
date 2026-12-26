@@ -52,7 +52,7 @@ import { UiSpinner } from './ui-spinner.component';
 
     .btn-primary {
       background: var(--color-clinic);
-      color: white;
+      color: var(--color-on-accent);
       box-shadow: 0 3px 7px #00746924;
     }
 
@@ -62,19 +62,19 @@ import { UiSpinner } from './ui-spinner.component';
     }
 
     .btn-secondary {
-      background: white;
+      background: var(--color-surface);
       color: var(--color-forest);
-      box-shadow: inset 0 0 0 1px #bccdd4;
+      box-shadow: inset 0 0 0 1px var(--control-border);
     }
 
     .btn-secondary:hover:not(:disabled) {
       background: var(--color-clinic-wash);
-      box-shadow: inset 0 0 0 1px #bfe3cf;
+      box-shadow: inset 0 0 0 1px var(--control-border);
     }
 
     .btn-error {
       background: var(--color-pulse);
-      color: white;
+      color: var(--color-on-accent);
     }
 
     .btn-error:hover:not(:disabled) {

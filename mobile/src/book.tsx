@@ -404,9 +404,9 @@ export function BookScreen() {
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => void pickDay(cell.iso)}
-                        style={{ flex: 1, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: cell.iso === dayIso ? colors.deep : colors.white, borderWidth: 1, borderColor: colors.clinic }}
+                        style={{ flex: 1, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: cell.iso === dayIso ? colors.clinic : colors.surface, borderWidth: 1, borderColor: colors.clinic }}
                       >
-                        <Text style={{ fontFamily: type.sansBold, fontSize: 18, color: cell.iso === dayIso ? colors.white : colors.deep }}>{cell.day}</Text>
+                        <Text style={{ fontFamily: type.sansBold, fontSize: 18, color: cell.iso === dayIso ? colors.onAccent : colors.deep }}>{cell.day}</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -478,8 +478,8 @@ export function BookScreen() {
         </>
       )}
       <Modal visible={offer !== null} transparent animationType="fade" onRequestClose={() => setOffer(null)}>
-        <Pressable onPress={() => setOffer(null)} style={{ flex: 1, backgroundColor: 'rgba(23,51,44,0.45)', justifyContent: 'flex-end', padding: 16 }}>
-          <Pressable onPress={() => undefined} style={{ backgroundColor: colors.white, borderRadius: 8, padding: 20, gap: 12 }}>
+        <Pressable onPress={() => setOffer(null)} style={{ flex: 1, backgroundColor: 'rgba(5,14,20,0.65)', justifyContent: 'flex-end', padding: 16 }}>
+          <Pressable onPress={() => undefined} style={{ backgroundColor: colors.surface, borderRadius: 8, padding: 20, gap: 12 }}>
             <Text style={{ fontFamily: type.serif, fontSize: 28, lineHeight: 32, color: colors.deep }}>{offer === Offer.Confirm ? 'El turno más próximo' : '¿Cómo querés el turno?'}</Text>
             <ErrorText text={offer ? error : ''} />
             {offer === Offer.Choose ? (

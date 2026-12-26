@@ -86,7 +86,7 @@
             <input name="diagnosisSearch" placeholder="Buscá por código o nombre" autocomplete="off" [(ngModel)]="search" (ngModelChange)="findDiagnoses()" />
           </ui-field>
           @if (matches().length) {
-            <ul class="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-rule bg-white p-1" aria-label="Diagnósticos encontrados">
+            <ul class="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-rule bg-surface p-1" aria-label="Diagnósticos encontrados">
               @for (item of matches(); track item.id) {
                 <li>
                   <button type="button" class="w-full cursor-pointer rounded px-2 py-1.5 text-left text-sm hover:bg-mist" (click)="addDiagnosis(item)">

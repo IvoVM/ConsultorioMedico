@@ -38,7 +38,7 @@ export function AuthField({ label, secureTextEntry, ...props }: TextInputProps &
         <TextInput
           autoCapitalize="none"
           autoCorrect={false}
-          placeholderTextColor="#62776f"
+          placeholderTextColor={colors.muted}
           {...props}
           accessibilityLabel={label}
           secureTextEntry={secureTextEntry && !visible}
@@ -91,24 +91,24 @@ export function LoginHelp() {
 
 export const styles = StyleSheet.create({
   page: { padding: 16, paddingBottom: 48, alignItems: 'center' },
-  card: { width: '100%', maxWidth: 520, gap: 16, padding: 20, backgroundColor: colors.white, borderRadius: 22, borderColor: colors.rule, borderWidth: 1 },
+  card: { width: '100%', maxWidth: 520, gap: 16, padding: 20, backgroundColor: colors.surface, borderRadius: 22, borderColor: colors.rule, borderWidth: 1 },
   heading: { gap: 6, marginBottom: 6 },
   title: { fontFamily: type.sansBold, color: colors.deep, fontSize: 32, lineHeight: 36, letterSpacing: -0.9 },
   subtitle: { fontFamily: type.sans, color: colors.ink, fontSize: 17, lineHeight: 23 },
   field: { gap: 6 },
   label: { fontFamily: type.sansBold, color: colors.ink, fontSize: 16 },
-  control: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.25, borderColor: '#afc2bb', borderRadius: 12 },
-  focus: { borderColor: colors.clinic, backgroundColor: '#f6fbf8' },
+  control: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.25, borderColor: colors.outline, backgroundColor: colors.input, borderRadius: 12 },
+  focus: { borderColor: colors.clinic, backgroundColor: colors.paper },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 12, fontFamily: type.sans, fontSize: 17, color: colors.ink },
   toggle: { paddingHorizontal: 12, minHeight: 48, justifyContent: 'center' },
   link: { color: colors.clinic, fontFamily: type.sansBold, fontSize: 16 },
   help: { alignSelf: 'flex-end', minHeight: 44, marginVertical: -10, justifyContent: 'center' },
   note: { backgroundColor: colors.wash, padding: 12, color: colors.deep, borderRadius: 12, marginTop: 10, fontSize: 16, fontFamily: type.sans },
   rules: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
-  rule: { minWidth: '50%', color: '#415d53', fontFamily: type.sans, fontSize: 15 },
+  rule: { minWidth: '50%', color: colors.muted, fontFamily: type.sans, fontSize: 15 },
   met: { color: colors.clinic, fontFamily: type.sansBold, fontSize: 15 },
   warning: { color: colors.pulse, fontFamily: type.sans, fontSize: 15 },
-  hint: { color: '#415d53', fontFamily: type.sans, fontSize: 15, marginTop: -10 },
+  hint: { color: colors.muted, fontFamily: type.sans, fontSize: 15, marginTop: -10 },
   prompt: { textAlign: 'center', color: colors.ink, fontFamily: type.sans, fontSize: 16 },
   switch: { textAlign: 'center', paddingVertical: 10, color: colors.clinic, fontFamily: type.sansBold, fontSize: 16 },
 });

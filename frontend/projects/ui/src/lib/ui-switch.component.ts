@@ -64,7 +64,7 @@ import { Component, input, model } from '@angular/core';
     .description {
       font-size: 0.875rem;
       line-height: 1.5;
-      color: rgb(14 42 34 / 0.65);
+      color: var(--color-muted);
     }
 
     .track {
@@ -95,6 +95,7 @@ import { Component, input, model } from '@angular/core';
     }
 
     .track.is-on .thumb {
+      background: var(--color-on-accent);
       transform: translateX(1.25rem);
     }
 

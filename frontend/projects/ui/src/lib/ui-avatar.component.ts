@@ -1,12 +1,12 @@
 import { Component, computed, input } from '@angular/core';
 
 const tones = [
-  ['#e3f6ea', '#14634b'],
-  ['#fdf0dc', '#9a5208'],
-  ['#e6effd', '#2459b8'],
-  ['#fbe9ec', '#a8344a'],
-  ['#efe9fb', '#5b3fb0'],
-  ['#e5f5f6', '#16717a'],
+  ['var(--color-clinic-wash)', 'var(--color-clinic-deep)'],
+  ['var(--color-ochre-wash)', 'var(--color-ochre)'],
+  ['var(--color-sky-wash)', 'var(--color-sky)'],
+  ['var(--color-pulse-wash)', 'var(--color-pulse-deep)'],
+  ['var(--color-mist)', 'var(--color-forest)'],
+  ['var(--color-clinic-wash)', 'var(--color-leaf-deep)'],
 ] as const;
 
 export function initials(name: string) {

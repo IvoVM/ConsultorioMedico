@@ -14,7 +14,7 @@
   overflow-x: auto;
   border: 0;
   border-radius: var(--radius-lg);
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -27,7 +27,7 @@
   height: 2.75rem;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
   color: var(--color-clinic-deep, #124a38);
   cursor: pointer;
@@ -47,7 +47,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 :host ::ng-deep thead th:first-child {

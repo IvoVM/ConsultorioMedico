@@ -32,8 +32,8 @@ import { Component, computed, input } from '@angular/core';
 
     .bar {
       display: block;
-      background-color: white;
-      background-image: linear-gradient(90deg, transparent, rgb(220 243 229 / 0.9), transparent);
+      background-color: var(--color-surface);
+      background-image: linear-gradient(90deg, transparent, var(--color-clinic-wash), transparent);
       background-size: 200% 100%;
       background-repeat: no-repeat;
       animation: shimmer 1.3s ease-in-out infinite;

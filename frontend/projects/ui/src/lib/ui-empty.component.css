@@ -4,16 +4,19 @@
 }
 
 .empty {
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: clamp(1rem, 3cqi, 2rem);
   padding: 1.25rem clamp(1rem, 4cqi, 2.5rem);
-  background: white;
+  background: var(--color-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
 
 .art {
+  mix-blend-mode: var(--empty-blend, multiply);
+  filter: var(--empty-filter, none);
   flex: none;
   width: clamp(7.5rem, 22cqi, 10.5rem);
   aspect-ratio: 3 / 2;

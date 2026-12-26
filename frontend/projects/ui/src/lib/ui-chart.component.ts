@@ -84,7 +84,7 @@ type Line = { color: string; line: string; area: string; dots: { x: number; y: n
     :host { display: block; position: relative; min-width: 0; }
     .plot { position: relative; width: 100%; }
     svg { display: block; overflow: visible; }
-    .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-bottom: 0.75rem; font-size: 0.8125rem; color: rgb(14 42 34 / 0.7); }
+    .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--color-muted); }
     .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
     .swatch { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 0.2rem; flex: none; }
     .swatch.is-line { height: 0.2rem; border-radius: 1rem; }
@@ -92,13 +92,13 @@ type Line = { color: string; line: string; area: string; dots: { x: number; y: n
     .tick { fill: var(--color-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
     .hover-band { fill: var(--color-mist); }
     .hit { fill: transparent; cursor: crosshair; }
-    .dot { stroke: white; stroke-width: 2; }
+    .dot { stroke: var(--color-surface); stroke-width: 2; }
     .tip {
       position: absolute; top: 0; z-index: 2; min-width: 10rem; transform: translateX(-50%); pointer-events: none;
-      border-radius: 0.75rem; background: white; padding: 0.6rem 0.75rem; box-shadow: var(--shadow-lift); font-size: 0.8125rem;
+      border-radius: 0.75rem; background: var(--color-surface); padding: 0.6rem 0.75rem; box-shadow: var(--shadow-lift); font-size: 0.8125rem;
     }
     .tip-title { margin-bottom: 0.3rem; font-weight: 700; }
-    .tip-row { display: flex; align-items: center; gap: 0.45rem; color: rgb(14 42 34 / 0.7); }
+    .tip-row { display: flex; align-items: center; gap: 0.45rem; color: var(--color-muted); }
     .tip-row b { margin-left: auto; padding-left: 0.75rem; color: var(--color-ink); font-variant-numeric: tabular-nums; }
     .tip-row.is-total { margin-top: 0.25rem; border-top: 1px solid var(--color-rule); padding-top: 0.25rem; }
   `,

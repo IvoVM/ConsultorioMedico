@@ -4,7 +4,7 @@
 
 .month {
   border-radius: 1.1rem;
-  background: white;
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
   padding: 0.85rem;
   transition: opacity 0.2s ease;
@@ -33,7 +33,7 @@
   height: 2.75rem;
   place-items: center;
   border-radius: 999px;
-  background: white;
+  background: var(--color-surface);
   color: var(--color-clinic);
   box-shadow: var(--shadow-card);
   cursor: pointer;
@@ -76,7 +76,7 @@
   border-radius: 0.7rem;
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
-  color: #74848f;
+  color: var(--color-muted);
   animation: day-in 240ms var(--ease-out-soft) backwards;
   animation-delay: calc(var(--i, 0) * 3ms);
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.25s cubic-bezier(0.16, 0.84, 0.32, 1), box-shadow 0.2s ease;
@@ -84,7 +84,7 @@
 
 .day.is-past {
   text-decoration: line-through;
-  text-decoration-color: rgb(14 42 34 / 0.2);
+  text-decoration-color: var(--color-muted);
 }
 
 .day.is-today::after {
@@ -100,7 +100,7 @@
 }
 
 .day.is-open {
-  background: white;
+  background: var(--color-surface);
   color: var(--color-ink);
   font-weight: 650;
   box-shadow: inset 0 0 0 1.5px var(--color-clinic);
@@ -113,8 +113,8 @@
 }
 
 .day.is-selected {
-  background: var(--color-forest);
-  color: white;
+  background: var(--color-clinic);
+  color: var(--color-on-accent);
   box-shadow: 0 8px 16px -8px rgb(15 59 47 / 0.8);
   transform: scale(1.04);
 }

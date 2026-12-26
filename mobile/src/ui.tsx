@@ -63,7 +63,7 @@ export function Field({ label, style, ...props }: { label: string } & TextInputP
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="#7d9088" style={[styles.input, style]} {...props} />
+      <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...props} />
     </View>
   );
 }
@@ -177,28 +177,28 @@ const styles = StyleSheet.create({
   ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.rule },
   pulse: { backgroundColor: colors.pulse },
   disabled: { opacity: 0.5 },
-  buttonText: { fontFamily: type.sansBold, color: colors.white, fontSize: 16 },
+  buttonText: { fontFamily: type.sansBold, color: colors.onAccent, fontSize: 16 },
   ghostText: { color: colors.deep },
   field: { gap: 6 },
   label: { fontFamily: type.sansBold, color: colors.ink, fontSize: 14 },
   input: {
     minHeight: 48,
     borderRadius: 4,
-    backgroundColor: colors.white,
+    backgroundColor: colors.input,
     paddingHorizontal: 12,
     fontFamily: type.sans,
     fontSize: 16,
     color: colors.ink,
     borderWidth: 1,
-    borderColor: colors.rule,
+    borderColor: colors.outline,
   },
-  card: { backgroundColor: colors.white, borderRadius: 8, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.rule },
+  card: { backgroundColor: colors.surface, borderRadius: 8, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.rule },
   empty: { fontFamily: type.sans, color: colors.ink, fontSize: 16, lineHeight: 22 },
   error: { fontFamily: type.sans, color: colors.pulse, fontSize: 15, lineHeight: 21 },
   option: {
     minHeight: 72,
     borderRadius: 4,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.rule,
     paddingHorizontal: 16,
@@ -206,13 +206,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  optionOn: { backgroundColor: colors.deep, borderColor: colors.deep },
+  optionOn: { backgroundColor: colors.clinic, borderColor: colors.clinic },
   optionTitle: { fontFamily: type.sansBold, fontSize: 18, lineHeight: 24, color: colors.ink },
-  optionTitleOn: { color: colors.white },
+  optionTitleOn: { color: colors.onAccent },
   optionDetail: { fontFamily: type.sans, fontSize: 15, lineHeight: 20, color: colors.ink },
-  optionDetailOn: { color: 'rgba(255,255,255,0.85)' },
+  optionDetailOn: { color: colors.onAccent },
   choice: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 4, backgroundColor: colors.mist, justifyContent: 'center' },
-  choiceOn: { backgroundColor: colors.deep },
+  choiceOn: { backgroundColor: colors.clinic },
   choiceText: { fontFamily: type.sansBold, color: colors.ink, fontSize: 16 },
-  choiceTextOn: { color: colors.white },
+  choiceTextOn: { color: colors.onAccent },
 });

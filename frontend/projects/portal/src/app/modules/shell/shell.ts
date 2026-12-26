@@ -2,14 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService, ClinicService, TenantRole, clinicaSession } from 'sdk';
 import { firstValueFrom } from 'rxjs';
-import { AuthLabel, NavNode, UiNav, UiPage } from 'ui';
+import { AuthLabel, NavNode, UiNav, UiPage, UiThemeToggle } from 'ui';
 import { readClinicName } from '../auth/clinic-name';
 import { AppRoute } from '../../app.routes.enum';
 import { OwnProfile } from '../account/own-profile';
 import { roleLabel } from './models/role-labels';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, UiPage, UiNav],
+  imports: [RouterOutlet, RouterLink, UiPage, UiNav, UiThemeToggle],
   providers: [OwnProfile],
   templateUrl: './shell.html',
 })

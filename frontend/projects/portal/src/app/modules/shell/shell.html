@@ -19,6 +19,7 @@
         <span class="brand-badge"><img src="logo.svg" alt="" /></span>
         <span class="text-xl leading-none font-bold tracking-tight text-forest">{{ clinicName() }}</span>
       </a>
+      <ui-theme-toggle class="ml-auto" />
       <nav class="flex flex-wrap items-center gap-5" aria-label="Cuenta">
         <a [routerLink]="route.Registro" class="text-link">{{ label.CreatePatient }}</a>
         <a [routerLink]="route.Ingreso" class="action-link">{{ label.SignIn }}</a>

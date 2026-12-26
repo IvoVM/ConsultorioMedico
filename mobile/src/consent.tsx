@@ -86,9 +86,9 @@ export function PrivacyInfo({ notice, linkOnly = false }: { notice: PrivacyNotic
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  box: { width: 26, height: 26, borderRadius: 4, borderWidth: 2, borderColor: colors.clinic, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  box: { width: 26, height: 26, borderRadius: 4, borderWidth: 2, borderColor: colors.clinic, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
   boxOn: { backgroundColor: colors.clinic },
-  tick: { color: colors.white, fontFamily: type.sansBold, fontSize: 16, lineHeight: 18 },
+  tick: { color: colors.onAccent, fontFamily: type.sansBold, fontSize: 16, lineHeight: 18 },
   text: { fontFamily: type.sans, fontSize: 15, lineHeight: 21, color: colors.ink },
   link: { fontFamily: type.sansBold, fontSize: 15, color: colors.clinic, textDecorationLine: 'underline' },
   sheet: { padding: 20, paddingTop: 48, gap: 16, backgroundColor: colors.paper },

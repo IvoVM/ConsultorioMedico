@@ -8,7 +8,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     a {
       border-bottom: 2px solid transparent;
       padding-bottom: 0.5rem;
-      color: rgb(23 51 44 / 0.7);
+      color: var(--color-muted);
     }
 
     a.is-current {

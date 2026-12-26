@@ -47,7 +47,7 @@ export type TabItem = {
       flex-wrap: wrap;
       gap: 0.25rem;
       border-radius: 0.875rem;
-      background: white;
+      background: var(--color-surface);
       padding: 0.3rem;
       box-shadow: var(--shadow-card);
     }
@@ -75,7 +75,7 @@ export type TabItem = {
 
     .tab.is-active {
       background: var(--color-clinic);
-      color: white;
+      color: var(--color-on-accent);
       box-shadow: 0 8px 18px -10px rgb(15 59 47 / 0.8);
       animation: tab-in 260ms var(--ease-out-soft);
     }
@@ -87,7 +87,7 @@ export type TabItem = {
       padding: 0.05rem 0.45rem;
       font-size: 0.75rem;
       text-align: center;
-      color: rgb(14 42 34 / 0.65);
+      color: var(--color-muted);
     }
 
     .count[data-tone='warn'] {
@@ -101,8 +101,8 @@ export type TabItem = {
     }
 
     .tab.is-active .count {
-      background: rgb(255 255 255 / 0.18);
-      color: white;
+      background: color-mix(in srgb, var(--color-on-accent) 14%, transparent);
+      color: var(--color-on-accent);
     }
 
     @keyframes tab-in {
