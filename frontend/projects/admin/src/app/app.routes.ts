@@ -1,9 +1,10 @@
 import { Routes } from '@angular/router';
 import { TenantRole } from 'sdk';
-import { authGuard, roleGuard, signedInGuard } from './auth.guard';
+import { authGuard, roleGuard, signedInGuard, setupPath } from './auth.guard';
 
 export const routes: Routes = [
   { path: 'ingreso', loadComponent: () => import('./modules/auth/login').then((m) => m.LoginPage) },
+  { path: setupPath, canActivate: [authGuard], loadComponent: () => import('./modules/settings/initial-setup').then((m) => m.InitialSetupPage) },
   { path: 'clave', canActivate: [signedInGuard], loadComponent: () => import('./modules/auth/change-password').then((m) => m.ChangePasswordPage) },
   {
     path: '',

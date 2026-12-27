@@ -3,7 +3,10 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { api } from '../src/api';
+import { Button } from '../src/ui';
 import { SourceSans3_400Regular, SourceSans3_700Bold } from '@expo-google-fonts/source-sans-3';
 import { SourceSerif4_600SemiBold } from '@expo-google-fonts/source-serif-4';
 import { AuthLabel } from '../src/status';
@@ -19,8 +22,28 @@ export default function RootLayout() {
     [type.sansBold]: SourceSans3_700Bold,
   });
 
+  const [enabled, setEnabled] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  async function check() {
+    setChecking(true);
+    try {
+      const clinic = await api.clinic();
+      setFailed(false);
+      if (clinic.setupRequired === false) {
+        await sessionStore.hydrate();
+        setEnabled(true);
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setChecking(false);
+    }
+  }
+
   useEffect(() => {
-    void sessionStore.hydrate();
+    void check();
   }, []);
 
   useEffect(() => {
@@ -28,6 +51,23 @@ export default function RootLayout() {
   }, [fonts]);
 
   if (!fonts) return null;
+  if (!enabled) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.paper, padding: 28, gap: 20, justifyContent: 'center' }}>
+        <Text accessibilityRole="header" style={{ fontFamily: type.sansBold, color: colors.deep, fontSize: 24 }}>
+          {checking ? 'Comprobando disponibilidad…' : failed ? 'No pudimos conectar con el consultorio' : 'El consultorio todavía no está habilitado'}
+        </Text>
+        {!checking && (
+          <>
+            <Text style={{ fontFamily: type.sans, fontSize: 17, color: colors.ink }}>
+              {failed ? 'Revisá tu conexión y volvé a intentarlo.' : 'El equipo de administración está completando la configuración inicial. Volvé a intentarlo más tarde.'}
+            </Text>
+            <Button label="Reintentar" onPress={() => void check()} />
+          </>
+        )}
+      </View>
+    );
+  }
 
   return (
     <>

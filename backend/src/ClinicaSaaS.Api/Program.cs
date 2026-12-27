@@ -73,5 +73,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<ClinicTokenMiddleware>();
 app.UseAuthorization();
+app.UseMiddleware<ClinicSetupMiddleware>();
 app.MapControllers();
 app.Run();

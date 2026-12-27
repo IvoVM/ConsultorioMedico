@@ -14,7 +14,7 @@ public record TenantAccount(
     public string Name => $"{FirstName} {LastName}".Trim();
 }
 
-public record ClinicDto(string Slug, string Name, bool BillingEnabled, bool FiscalEnabled);
+public record ClinicDto(string Slug, string Name, bool BillingEnabled, bool FiscalEnabled, bool SetupRequired);
 // FiscalAvailable: ARCA is connected (or simulated in the demo), so electronic invoicing can be turned on.
 public record ClinicSettingsDto(string Name, bool BillingEnabled, bool AutoInvoice, bool FiscalEnabled, string? TaxId, TaxCondition? TaxCondition, int? PointOfSale, bool AutoAuthorize, int? MaxOverbooksPerDay, string? PrivacyContact, bool FiscalAvailable);
 // The privacy notice a person reads before giving their data; its version is what they agree to.

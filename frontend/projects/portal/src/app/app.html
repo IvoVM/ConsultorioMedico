@@ -1,4 +1,19 @@
-<router-outlet />
-@defer (on immediate) {
-  <ui-toasts />
+@if (enabled()) {
+  <router-outlet />
+  @defer (on immediate) {
+    <ui-toasts />
+  }
+} @else {
+  <main class="auth-page">
+    <section class="max-w-md rounded-2xl bg-surface p-8 shadow-[var(--shadow-card)]" role="status">
+      <img src="logo.svg" alt="" width="40" height="40" class="mb-5" />
+      @if (loading()) {
+        <p>Comprobando disponibilidad…</p>
+      } @else {
+        <h1 class="text-2xl font-bold">{{ failed() ? 'No pudimos conectar con el consultorio' : 'El consultorio todavía no está habilitado' }}</h1>
+        <p class="my-4 text-muted">{{ failed() ? 'Revisá tu conexión y volvé a intentarlo.' : 'El equipo de administración está completando la configuración inicial. Volvé a intentarlo más tarde.' }}</p>
+        <button type="button" class="auth-link" (click)="check()">Reintentar</button>
+      }
+    </section>
+  </main>
 }

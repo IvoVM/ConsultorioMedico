@@ -1,4 +1,5 @@
 using ClinicaSaaS.Services;
+using ClinicaSaaS.Services.Utilities;
 using ClinicaSaaS.Domain;
 using ClinicaSaaS.Infrastructure.Identity;
 using ClinicaSaaS.Infrastructure.Persistence;
@@ -73,7 +74,7 @@ public class ClinicSeeder(TenantDbContext db, UserManager<TenantUser> users, ICo
         // choose their own on first sign-in.
         if (!demo && await users.FindByEmailAsync(adminEmail) is null && (password.Length < 12 || password == DemoPassword))
             throw new InvalidOperationException("Configurá Seed:AdminPassword con al menos 12 caracteres y distinta de la clave de la demo para crear el primer administrador.");
-        await EnsureUserAsync(
+        var firstAdmin = await EnsureUserAsync(
             adminEmail,
             password,
             configuration["Seed:AdminFirstName"] ?? "Admin",
@@ -98,6 +99,22 @@ public class ClinicSeeder(TenantDbContext db, UserManager<TenantUser> users, ICo
 
         if (!demo)
         {
+            // Staff sign in with a document. Never overwrite an existing administrator's identity on restart.
+            var employee = await db.Employees.SingleAsync(e => e.UserId == firstAdmin.Id, ct);
+            if (string.IsNullOrWhiteSpace(employee.DocumentNumber))
+            {
+                var document = DocumentRules.Normalize(configuration["Seed:AdminDocument"]);
+                if (DocumentRules.IsValid(document))
+                {
+                    if (await db.Employees.AnyAsync(e => e.DocumentNumber != null && e.DocumentNumber.ToUpper() == document.ToUpper(), ct))
+                        throw new InvalidOperationException("Seed:AdminDocument ya pertenece a otra cuenta del equipo.");
+                    employee.DocumentNumber = document;
+                    await db.SaveChangesAsync(ct);
+                }
+                else if (!await db.Employees.AnyAsync(e => e.IsActive && e.User.Role == TenantRole.TenantAdmin &&
+                    e.DocumentNumber != null && e.DocumentNumber.Length >= 6, ct))
+                    throw new InvalidOperationException("Configurá Seed:AdminDocument con el documento del administrador inicial para que pueda ingresar.");
+            }
             await InsurerCatalog.EnsureAsync(db, ct);
             await ClinicalLedgerSealer.SealAsync(db, false, ct);
             return;

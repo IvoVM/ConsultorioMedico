@@ -70,7 +70,10 @@ function logoutOnce() {
 }
 
 export const credentialsInterceptor: HttpInterceptorFn = (req, next) =>
-  isCredentialCall(req.url) ? next(req.clone({ withCredentials: true })) : next(req);
+  // A password change rotates the refresh cookie and also requires the existing bearer token.
+  isCredentialCall(req.url) || req.url.endsWith('/api/cuenta/clave')
+    ? next(req.clone({ withCredentials: true }))
+    : next(req);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const api = inject(CLINICA_API_URL);

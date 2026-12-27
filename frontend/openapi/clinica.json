@@ -40,6 +40,17 @@
         "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrivacyNoticeDto" } } } } }
       }
     },
+    "/api/configuracion/privacidad": {
+      "get": {
+        "operationId": "controllerDetails",
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControllerDetails" } } } } }
+      },
+      "put": {
+        "operationId": "saveControllerDetails",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControllerDetails" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControllerDetails" } } } } }
+      }
+    },
     "/api/configuracion": {
       "get": {
         "operationId": "clinicSettings",
@@ -704,8 +715,9 @@
       "PaymentMethod": { "type": "string", "enum": ["Cash", "Transfer", "Card"] },
       "InvoiceStatus": { "type": "string", "enum": ["Pending", "PartiallyPaid", "Paid", "Voided"] },
       "DayOfWeek": { "type": "string", "enum": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] },
-      "ClinicDto": { "type": "object", "required": ["slug", "name", "billingEnabled", "fiscalEnabled"], "properties": { "slug": { "type": "string" }, "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" } } },
-      "ClinicSettingsDto": { "type": "object", "required": ["name", "billingEnabled", "autoInvoice", "fiscalEnabled"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true }, "fiscalAvailable": { "type": "boolean" } } },
+      "ControllerDetails": { "type": "object", "required": ["name", "taxId", "address", "locality", "province", "email", "revision"], "properties": { "name": { "type": "string" }, "taxId": { "type": "string" }, "address": { "type": "string" }, "locality": { "type": "string" }, "province": { "type": "string" }, "email": { "type": "string" }, "revision": { "type": "integer" } } },
+      "ClinicDto": { "type": "object", "required": ["slug", "name", "billingEnabled", "fiscalEnabled", "setupRequired"], "properties": { "setupRequired": { "type": "boolean" }, "slug": { "type": "string" }, "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" } } },
+      "ClinicSettingsDto": { "type": "object", "required": ["name", "billingEnabled", "autoInvoice", "fiscalEnabled", "fiscalAvailable"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true }, "fiscalAvailable": { "type": "boolean" } } },
       "PrivacyNoticeDto": { "type": "object", "required": ["version", "clinic", "sections", "phoneSummary", "smsConsentText", "smsNoticeId", "smsNoticeReady", "emailReady", "whatsAppReady", "whatsAppConsentText"], "properties": { "emailReady": { "type": "boolean" }, "whatsAppReady": { "type": "boolean" }, "whatsAppConsentText": { "type": "string" }, "smsNoticeReady": { "type": "boolean" }, "phoneSummary": { "type": "string" }, "smsConsentText": { "type": "string" }, "smsNoticeId": { "type": "string" }, "version": { "type": "string" }, "clinic": { "type": "string" }, "sections": { "type": "array", "items": { "$ref": "#/components/schemas/PrivacySectionDto" } } } },
       "ConsentKind": { "type": "string", "enum": ["PrivacyNotice", "EmergencyContact"] },
       "ConsentChannel": { "type": "string", "enum": ["OnlineRequest", "SignUp", "FrontDesk", "Account"] },

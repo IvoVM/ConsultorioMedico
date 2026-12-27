@@ -40,16 +40,17 @@ public class PatientPrivacyService(
     {
         var client = await clients.GetByUserAsync(UserId, ct);
         var given = await ConsentsOfAsync(client, ct);
+        var version = await privacy.VersionAsync(ct);
         return new PrivacyCenterDto(
-            PrivacyService.NoticeVersion,
-            given.Any(c => c.Kind == ConsentKind.PrivacyNotice && c.NoticeVersion == PrivacyService.NoticeVersion),
+            version,
+            given.Any(c => c.Kind == ConsentKind.PrivacyNotice && c.NoticeVersion == version),
             given);
     }
 
     // For accounts created before the notice existed, or after it changed.
     public async Task<PrivacyCenterDto> AcceptAsync(AcceptPrivacyCommand command, CancellationToken ct)
     {
-        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
         var client = await clients.GetByUserAsync(UserId, ct);
         var document = client?.DocumentNumber ?? await PendingDocumentAsync(ct);
         await privacy.RecordAsync(document, client?.Id, ConsentChannel.Account, ct);

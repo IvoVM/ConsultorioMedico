@@ -15,7 +15,8 @@ public class PrivacyService(
     TimeProvider clock)
 {
     // Change it whenever the text below changes what a person agrees to: older agreements keep the version they read.
-    public const string NoticeVersion = "2026-12-26.2";
+    public static string VersionOf(ClinicSettings clinic) => $"20261226-{clinic.ControllerRevision}";
+    public async Task<string> VersionAsync(CancellationToken ct) => VersionOf(await settings.GetAsync(ct));
     public const int SmsProofDays = 90;
 
     // How long a request that never became an appointment, or a closed waitlist entry, is kept before deletion.
@@ -24,12 +25,14 @@ public class PrivacyService(
     public async Task<PrivacyNoticeDto> NoticeAsync(CancellationToken ct)
     {
         var clinic = await settings.GetAsync(ct);
-        var controller = string.IsNullOrWhiteSpace(phonePrivacy.ControllerName) ? clinic.Name : phonePrivacy.ControllerName;
-        var address = !string.IsNullOrWhiteSpace(phonePrivacy.ControllerAddress)
-            ? $", con domicilio en {phonePrivacy.ControllerAddress},"
-            : phonePrivacy.EmailSimulated ? " (demo, usá datos ficticios)" : " (domicilio pendiente de configurar)";
-        var contact = string.IsNullOrWhiteSpace(clinic.PrivacyContact)
-            ? "en recepción" : $"a través de {clinic.PrivacyContact}";
+        if (ControllerDetails.Required(clinic)) throw new BusinessRuleException(ClinicSettingsService.PendingSetup);
+        var version = VersionOf(clinic);
+        var controller = clinic.ControllerName;
+        var address = $", con domicilio en {clinic.ControllerAddress}, {clinic.ControllerLocality}, {clinic.ControllerProvince}, Argentina,";
+        var contact = $"por correo a {clinic.ControllerEmail}";
+        if (!string.IsNullOrWhiteSpace(clinic.PrivacyContact) &&
+            !string.Equals(clinic.PrivacyContact, clinic.ControllerEmail, StringComparison.OrdinalIgnoreCase))
+            contact += $" o a través de {clinic.PrivacyContact}";
         var summary = $"{controller}{address} es responsable de tus datos. Podés consultarlos, corregirlos o pedir su eliminación {contact}.";
         var smsText = $"Uso este celular y autorizo a {controller} a enviarme un único código por SMS mediante Twilio. Sin publicidad.";
         var whatsAppText = $"Autorizo a {controller} a enviarme confirmaciones y recordatorios de turnos por WhatsApp a este número. Puedo desactivarlos en Mi perfil.";
@@ -70,8 +73,8 @@ public class PrivacyService(
             new("Ley 25.326",
                 "El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. LA AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.")
         ];
-        return new(NoticeVersion, clinic.Name, sections, summary, smsText,
-            SmsConsent.NoticeIdFor(NoticeVersion, summary, smsText, sections), phonePrivacy.SmsNoticeReady,
+        return new(version, clinic.Name, sections, summary, smsText,
+            SmsConsent.NoticeIdFor(version, summary, smsText, sections), phonePrivacy.SmsNoticeReady,
             phonePrivacy.EmailReady, phonePrivacy.WhatsAppReady, whatsAppText);
     }
 
@@ -86,11 +89,11 @@ public class PrivacyService(
         return (removedRequests, removedWaitlist);
     }
 
-    public static void RequireAccepted(string? version)
+    public async Task RequireAcceptedAsync(string? version, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(version))
             throw new BusinessRuleException("Leé el aviso de privacidad y marcá que lo aceptás para seguir.");
-        if (version != NoticeVersion)
+        if (version != await VersionAsync(ct))
             throw new BusinessRuleException("El aviso de privacidad cambió. Volvé a leerlo y aceptalo para seguir.");
     }
 
@@ -111,15 +114,15 @@ public class PrivacyService(
     public Task RecordAsync(string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct, Guid? actor = null) =>
         RecordAsync(ConsentKind.PrivacyNotice, documentNumber, clientId, channel, ct, actor);
 
-    public Task RecordAsync(ConsentKind kind, string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct, Guid? actor = null) =>
-        consents.AddAsync(new PrivacyConsent
+    public async Task RecordAsync(ConsentKind kind, string documentNumber, Guid? clientId, ConsentChannel channel, CancellationToken ct, Guid? actor = null) =>
+        await consents.AddAsync(new PrivacyConsent
         {
             Id = Guid.NewGuid(),
             DocumentNumber = documentNumber,
             ClientId = clientId,
             Kind = kind,
             Channel = channel,
-            NoticeVersion = NoticeVersion,
+            NoticeVersion = await VersionAsync(ct),
             RecordedBy = actor ?? currentUser.Id,
             At = clock.GetUtcNow()
         }, ct);

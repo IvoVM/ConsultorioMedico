@@ -9,7 +9,12 @@
 
 @if (error()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 
-@if (draft(); as form) {
+@if (tab() === settingsTab.Privacy) {
+  <section class="max-w-2xl rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <h3 class="mb-4 text-lg font-semibold">Responsable de los datos personales</h3>
+    <app-controller-form />
+  </section>
+} @else if (draft(); as form) {
   <form class="max-w-2xl pb-24" (ngSubmit)="save()">
     @switch (tab()) {
       @case (settingsTab.General) {
@@ -21,11 +26,11 @@
           <p class="mt-2 text-sm text-ink/60">Es el nombre que ven los pacientes al entrar al portal.</p>
         </section>
         <section class="mt-4 rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
-          <h3 class="font-serif text-lg tracking-tight">Privacidad</h3>
-          <ui-field class="mt-4" label="Contacto de privacidad">
+          <h3 class="font-serif text-lg tracking-tight">Contacto adicional</h3>
+          <ui-field class="mt-4" label="Otro canal de privacidad (opcional)">
             <input name="privacyContact" maxlength="160" placeholder="Ej.: privacidad@consultorio.com.ar o 11 4000-0000" [ngModel]="form.privacyContact ?? ''" (ngModelChange)="setPrivacyContact($event)" />
           </ui-field>
-          <p class="mt-2 text-sm text-ink/60">Es un contacto público del consultorio. Los pacientes pueden usarlo para consultar, corregir o borrar datos y retirar su consentimiento. Si lo dejás vacío, el aviso indica que se dirijan a recepción.</p>
+          <p class="mt-2 text-sm text-ink/60">Si lo completás, aparece en el aviso junto al correo obligatorio de la pestaña Privacidad.</p>
         </section>
       }
       @case (settingsTab.Turnos) {

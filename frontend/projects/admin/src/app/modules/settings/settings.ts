@@ -4,11 +4,12 @@ import { ClinicService, ClinicSettingsDto, TaxCondition, errorMessage } from 'sd
 import { SelectOption, TabItem, ToastService, UiButton, UiField, UiSelect, UiSkeleton, UiSwitch, UiTabs, UiHelp } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { clinicName } from '../../clinic-name';
+import { ControllerForm } from './controller-form';
 import { SettingsTab, settingsTabLabels } from './models/settings-tab';
 import { taxConditionLabels } from './models/tax-condition-labels';
 
 @Component({
-  imports: [UiHelp, FormsModule, UiButton, UiField, UiSelect, UiSkeleton, UiSwitch, UiTabs],
+  imports: [ControllerForm, UiHelp, FormsModule, UiButton, UiField, UiSelect, UiSkeleton, UiSwitch, UiTabs],
   templateUrl: './settings.html',
 })
 export class SettingsPage {
@@ -17,6 +18,7 @@ export class SettingsPage {
   readonly settingsTab = SettingsTab;
   readonly tabs: TabItem[] = [
     { key: SettingsTab.General, label: settingsTabLabels[SettingsTab.General], icon: 'apartment' },
+    { key: SettingsTab.Privacy, label: settingsTabLabels[SettingsTab.Privacy], icon: 'health_and_safety' },
     { key: SettingsTab.Turnos, label: settingsTabLabels[SettingsTab.Turnos], icon: 'more_time' },
     { key: SettingsTab.Facturacion, label: settingsTabLabels[SettingsTab.Facturacion], icon: 'receipt_long' },
   ];

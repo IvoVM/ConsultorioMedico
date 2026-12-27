@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClinicaSaaS.Infrastructure.Persistence;
 
-public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings settings, TimeProvider clock) : ITenantUserStore
+public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings settings, TimeProvider clock, IClinicSettingsStore clinic) : ITenantUserStore
 {
     public IQueryable<TenantUser> Users => users.Users.AsNoTracking();
 
@@ -68,11 +68,12 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
         }
         if (user.Role == TenantRole.Patient)
         {
-            if (whatsApp == true && (user.WhatsAppPhone != contact || user.WhatsAppNoticeVersion != settings.WhatsAppNoticeVersion))
+            var version = settings.WhatsAppNoticeVersion(await clinic.GetAsync(ct));
+            if (whatsApp == true && (user.WhatsAppPhone != contact || user.WhatsAppNoticeVersion != version))
             {
                 user.WhatsAppPhone = contact;
                 user.WhatsAppAcceptedAt = clock.GetUtcNow();
-                user.WhatsAppNoticeVersion = settings.WhatsAppNoticeVersion;
+                user.WhatsAppNoticeVersion = version;
             }
             else if (whatsApp == false || user.WhatsAppPhone != contact)
                 ClearWhatsApp(user);
@@ -766,14 +767,21 @@ public class BillingStore(TenantDbContext db) : IBillingStore
 
 public class ClinicSettingsStore(TenantDbContext db, ICurrentTenant clinic) : IClinicSettingsStore
 {
+    private ClinicSettings? current;
+
     public async Task<ClinicSettings> GetAsync(CancellationToken ct)
     {
-        if (await db.ClinicSettings.FirstOrDefaultAsync(ct) is { } settings)
-            return settings;
-        settings = new ClinicSettings { Id = Guid.NewGuid(), Name = clinic.Name };
-        db.ClinicSettings.Add(settings);
-        await db.SaveChangesAsync(ct);
-        return settings;
+        if (current != null) return current;
+        if (await db.ClinicSettings.SingleOrDefaultAsync(ct) is { } settings)
+            return current = settings;
+
+        // Competing first requests must not create two independent settings rows.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "ClinicSettings" ("Id", "Name", "BillingEnabled", "AutoInvoice", "FiscalEnabled", "AutoAuthorize", "ControllerRevision")
+            VALUES ({Guid.Empty}, {clinic.Name}, TRUE, TRUE, FALSE, FALSE, 0)
+            ON CONFLICT ("Id") DO NOTHING
+            """, ct);
+        return current = await db.ClinicSettings.SingleAsync(ct);
     }
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

@@ -35,7 +35,9 @@ public sealed class AppointmentMessages(IServiceScopeFactory scopes, PhonePrivac
     {
         var now = clock.GetUtcNow();
         var tomorrow = now.AddHours(24);
-        var notice = settings.WhatsAppNoticeVersion;
+        var clinic = await db.ClinicSettings.AsNoTracking().SingleOrDefaultAsync(ct);
+        if (clinic == null || ControllerDetails.Required(clinic)) return;
+        var notice = settings.WhatsAppNoticeVersion(clinic);
         var due = db.Appointments.Where(a =>
             (a.Status == AppointmentStatus.Booked || a.Status == AppointmentStatus.Rescheduled) && a.Start > now &&
             a.Client.User != null && a.Client.User.Role == TenantRole.Patient && a.Client.User.PasswordHash != null &&

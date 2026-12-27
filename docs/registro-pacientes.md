@@ -4,6 +4,17 @@ La web y la app ofrecen iniciar sesión, crear una cuenta de paciente o pedir tu
 
 El correo es el medio predeterminado. El teléfono sigue siendo necesario para coordinar turnos. Verificar el correo no verifica el teléfono ni da acceso a una historia clínica. La vinculación presencial sigue vigente. El inicio de sesión conserva el documento y la contraseña.
 
+## Primera apertura de Administración
+
+Cada consultorio completa una vez los datos del responsable. La migración `RequireClinicController` conserva los datos existentes. Al actualizar una instalación que todavía no tenga los seis datos, coordiná el primer ingreso con el administrador. El portal, la app y el resto de la API quedan bloqueados hasta que los guarde, incluso en la demo.
+
+1. Ingresá a Administración con el documento y la contraseña del administrador. En una instalación nueva fuera de la demo, configurá antes `Seed__AdminDocument` y `Seed__AdminPassword`. El primer ingreso requiere cambiar la clave temporal. Un documento ya asignado se conserva al reiniciar.
+2. Completá nombre completo o razón social, CUIT, domicilio legal, localidad, provincia y correo de privacidad. El sistema propone los valores disponibles, incluidos los antiguos `Privacy__ControllerName` y `Privacy__ControllerAddress` del servidor. Revisá que la calle y la numeración no repitan la localidad o la provincia.
+3. Elegí **Guardar y habilitar el consultorio**. La API valida los campos y el dígito verificador del CUIT. El CUIT del responsable es independiente del fiscal y no aparece en el aviso público. Usá datos ficticios en la demo.
+4. Para actualizarlos, abrí **Configuración → Privacidad**. Los cambios quedan auditados y actualizan la versión del aviso. Las autorizaciones previas para WhatsApp requieren renovación al cambiar la versión. En **Configuración → General** se puede mantener un contacto adicional.
+
+El estado público `GET /api/clinica` informa `setupRequired`. Mientras sea verdadero solo se habilita la gestión de la sesión del administrador y la configuración inicial. La API rechaza las demás operaciones. Quienes hayan abierto antes el portal o la app pueden pulsar **Reintentar** una vez completada la configuración.
+
 ## Configuración por consultorio
 
 Cada instalación tiene su propia API y base de datos. Guardá las credenciales en el gestor de secretos del servidor y reiniciá la API al cambiar las variables. Los dos servicios opcionales vienen apagados. Habilitalos solo para las clínicas que contraten el servicio correspondiente. El sistema no da de alta planes ni cobra el consumo del proveedor.
@@ -14,7 +25,7 @@ Cada instalación tiene su propia API y base de datos. Guardá las credenciales 
 | SMS | `Communications__SmsEnabled=true` y las credenciales de Verify indicadas más abajo. |
 | WhatsApp | `Communications__WhatsAppEnabled=true`, `WhatsApp__AccountSid`, `WhatsApp__ApiKeySid`, `WhatsApp__ApiKeySecret`, `WhatsApp__From` (remitente habilitado con prefijo internacional, sin el prefijo de canal), `WhatsApp__ConfirmationSid` y `WhatsApp__ReminderSid` (plantillas aprobadas). |
 
-Completá también la información de privacidad de cada canal. Verificá `emailReady`, `smsNoticeReady` y `whatsAppReady` en `GET /api/clinica/privacidad`. Estos indicadores comprueban la configuración local. Probá la entrega con destinatarios autorizados antes de abrir el servicio. Sin correo ni SMS queda cerrado el registro público. Si solo se habilita SMS, el alta requiere consentimiento explícito para cada envío.
+Completá también la información de privacidad de cada canal. Verificá `emailReady`, `smsNoticeReady` y `whatsAppReady` en `GET /api/clinica/privacidad`. Estos indicadores comprueban la configuración local. Probá la entrega con destinatarios autorizados antes de abrir el servicio. Una vez habilitado el consultorio, sin correo ni SMS queda cerrado el registro público. Si solo se habilita SMS, el alta requiere consentimiento explícito para cada envío.
 
 ### Correo y recuperación
 
@@ -40,13 +51,11 @@ Antes de usar datos reales, configurá los siguientes valores en el servidor de 
 
 | Variable | Qué informar |
 | --- | --- |
-| `Privacy__ControllerName` | Nombre completo o razón social de quien es responsable de la base de pacientes |
-| `Privacy__ControllerAddress` | Domicilio real del responsable, con localidad, provincia y país |
 | `Privacy__EmailProcessingCountries` | Países de tratamiento del servicio de correo |
 | `Privacy__WhatsAppProcessingCountries` | Países de tratamiento de Twilio y WhatsApp |
 | `Privacy__SmsProcessingCountries` | Países de tratamiento confirmados para el servicio de SMS, incluyendo subencargados |
 
-Para cada canal real, la API exige responsable, domicilio y países de tratamiento. La reserva sin cuenta y otros formularios siguen disponibles, por lo que debés completar la identidad y el domicilio antes de abrirlos al público. En **Administración → Configuración → General → Privacidad** ingresá el contacto público para ejercer derechos. Si está vacío se indica recepción. Verificá el texto que devuelve `GET /api/clinica/privacidad` y conservá una copia fechada de cada aviso publicado, también al cambiar los datos del responsable.
+Para cada canal real, la API exige responsable, domicilio y países de tratamiento. Verificá el texto que devuelve `GET /api/clinica/privacidad` y conservá una copia fechada de cada aviso publicado, también al cambiar los datos del responsable.
 
 ### Antes de habilitar el servicio
 
@@ -89,6 +98,6 @@ El servidor guarda la autorización antes de contactar a Twilio, incluso si el e
 
 La constancia acredita una solicitud. Solo `VerifiedAt` indica que se comprobó el código y ninguno de esos datos prueba identidad civil. Para investigar un reclamo, personal autorizado puede contrastar el número normalizado con `PhoneKey` usando la misma derivación de `RegistrationSms` y la clave vigente cuando se solicitó el código. Protegé esas claves y contemplá su rotación. No difundas secretos ni datos de otras personas al responder un requerimiento.
 
-El proceso diario elimina desafíos vencidos y constancias que hayan cumplido 90 días. Ese plazo es una decisión operativa revisable. Validalo frente a la finalidad y al contrato antes de producción, incluyendo copias de respaldo y plazos propios del proveedor. Si cambia, actualizá `SmsProofDays` y la versión del aviso en `PrivacyService`.
+El proceso diario elimina desafíos vencidos y constancias que hayan cumplido 90 días. Ese plazo es una decisión operativa revisable. Validalo frente a la finalidad y al contrato antes de producción, incluyendo copias de respaldo y plazos propios del proveedor. Si cambia, actualizá `SmsProofDays` y la versión base del aviso en `PrivacyService.VersionOf`.
 
 Para regenerar los contratos desde `frontend`, ejecutá `npm run sdk:generate -- --module=auth` y `npm run sdk:generate -- --module=clinic`. Revisá el diff de los tipos ajenos a estos cambios. El contrato OpenAPI del repositorio todavía no cubre todos los demás módulos del SDK.

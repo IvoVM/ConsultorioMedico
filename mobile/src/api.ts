@@ -19,7 +19,7 @@ export type TokenDto = {
   mustChangePassword: boolean;
 };
 
-export type Clinic = { slug: string; name: string };
+export type Clinic = { slug: string; name: string; setupRequired: boolean };
 // The privacy notice a person reads before giving their data; its version is what they agree to.
 export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; emailReady: boolean; whatsAppReady: boolean; whatsAppConsentText: string; sections: { title: string; body: string }[] };
 export type Location = { id: string; name: string; address: string; isActive: boolean };

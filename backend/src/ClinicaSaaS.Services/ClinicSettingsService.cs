@@ -9,15 +9,58 @@ public class ClinicSettingsService(
     ICurrentUser currentUser,
     IAuditStore audit,
     IValidator<SaveClinicSettingsCommand> validator,
-    IFiscalAuthority fiscal)
+    IFiscalAuthority fiscal,
+    PhonePrivacySettings defaults,
+    IUnitOfWork unitOfWork)
 {
+    public const string PendingSetup = "El consultorio todavía no está habilitado. Administración debe completar los datos del responsable.";
+
     public async Task<ClinicSettingsDto> GetAsync(CancellationToken ct) => ToDto(await store.GetAsync(ct));
 
     public async Task<ClinicDto> ProfileAsync(CancellationToken ct)
     {
         var settings = await store.GetAsync(ct);
-        return new ClinicDto(clinic.Slug, settings.Name, settings.BillingEnabled, settings.BillingEnabled && settings.FiscalEnabled && fiscal.Available);
+        var required = ControllerDetails.Required(settings);
+        return new ClinicDto(clinic.Slug, settings.Name, !required && settings.BillingEnabled,
+            !required && settings.BillingEnabled && settings.FiscalEnabled && fiscal.Available, required);
     }
+
+    public async Task<ControllerDetails> ControllerAsync(CancellationToken ct)
+    {
+        var settings = await store.GetAsync(ct);
+        var details = ControllerDetails.From(settings);
+        if (details.Revision != 0) return details;
+        // Previous server settings are suggestions until an administrator confirms the complete form.
+        return details with
+        {
+            Name = settings.ControllerName ?? defaults.ControllerName ?? "",
+            Address = settings.ControllerAddress ?? defaults.ControllerAddress ?? "",
+            TaxId = settings.ControllerTaxId ?? settings.TaxId ?? "",
+            Email = settings.ControllerEmail ?? (settings.PrivacyContact?.Contains('@') == true ? settings.PrivacyContact : "")
+        };
+    }
+
+    public Task<ControllerDetails> SaveControllerAsync(ControllerDetails input, CancellationToken ct) =>
+        unitOfWork.InTransactionAsync(async () =>
+        {
+            if (input.Issue() is string issue) throw new BusinessRuleException(issue);
+            var data = input.Normalize();
+            var settings = await store.GetAsync(ct);
+            if (settings.ControllerRevision != data.Revision)
+                throw new ConflictException("Otro administrador modificó los datos. Volvé a cargar el formulario.");
+            if (ControllerDetails.From(settings) == data) return data;
+            settings.ControllerName = data.Name;
+            settings.ControllerTaxId = data.TaxId;
+            settings.ControllerAddress = data.Address;
+            settings.ControllerLocality = data.Locality;
+            settings.ControllerProvince = data.Province;
+            settings.ControllerEmail = data.Email;
+            settings.ControllerRevision++;
+            await store.SaveAsync(ct);
+            await audit.RecordAsync(currentUser.Id, "responsable de datos", "Configuracion", settings.Id.ToString(),
+                $"Versión {settings.ControllerRevision}", ct);
+            return ControllerDetails.From(settings);
+        }, ct);
 
     public async Task<ClinicSettingsDto> SaveAsync(SaveClinicSettingsCommand command, CancellationToken ct)
     {

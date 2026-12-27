@@ -20,6 +20,7 @@ public class AuthService(
     IEmailCodes codes,
     IRecoveryQueue recovery,
     PhonePrivacySettings communications,
+    IClinicSettingsStore clinicSettings,
     PrivacyService privacy)
 {
     // One sign-in for everyone. A document can hold a staff account and a patient account (a secretary who is also
@@ -34,6 +35,15 @@ public class AuthService(
             .Where(e => e.DocumentNumber == document || (e.DocumentNumber != null && e.DocumentNumber.ToLower() == document.ToLower()))
             .Select(e => new { e.UserId, e.IsActive })
             .FirstOrDefaultAsync(ct);
+        if (ControllerDetails.Required(await clinicSettings.GetAsync(ct)))
+        {
+            if (command.Account != LoginAccount.Patient && employee is { IsActive: true } &&
+                await users.FindByIdAsync(employee.UserId, ct) is { Role: TenantRole.TenantAdmin } admin &&
+                await users.CheckPasswordAsync(admin.Id, command.Password, ct))
+                return await IssueAsync(admin, ct);
+            throw new BusinessRuleException("Solo puede ingresar administración con su documento y contraseña hasta completar la configuración inicial.");
+        }
+
         var client = await clients.Clients
             .Where(c => c.DocumentNumber == document || c.DocumentNumber.ToLower() == document.ToLower())
             .Select(c => new { c.UserId, Email = c.User != null ? c.User.Email : null })
@@ -77,8 +87,9 @@ public class AuthService(
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role == TenantRole.Patient)
         {
+            var whatsAppVersion = communications.WhatsAppNoticeVersion(await clinicSettings.GetAsync(ct));
             bool Accepted(string? phone) => phone != null && user.WhatsAppPhone == phone &&
-                user.WhatsAppNoticeVersion == communications.WhatsAppNoticeVersion;
+                user.WhatsAppNoticeVersion == whatsAppVersion;
             if (user.PendingDocument is string document)
                 return new(user.FirstName, user.LastName, document, user.PhoneNumber ?? "", user.ProfilePhoto, Accepted(user.PhoneNumber), user.VerifiedEmail);
             var client = await OwnClientAsync(ct);
@@ -107,7 +118,7 @@ public class AuthService(
             contact = phone;
             if (command.WhatsAppAccepted == true)
             {
-                PrivacyService.RequireAccepted(command.PrivacyVersion);
+                await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
                 if (!communications.WhatsAppReady || !phone.Replace(" ", "").Skip(3).All(char.IsAsciiDigit))
                     throw new BusinessRuleException("Revisá la disponibilidad de WhatsApp y tu celular.");
             }
@@ -179,7 +190,7 @@ public class AuthService(
 
     public async Task<RegistrationCodeDto> SendRegistrationCodeAsync(SendRegistrationCodeCommand command, CancellationToken ct)
     {
-        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
@@ -193,7 +204,7 @@ public class AuthService(
             throw new SmsUnavailableException();
         if (!command.SmsAccepted || command.Source is not { } source || !Enum.IsDefined(source))
             throw new BusinessRuleException("Autorizá el envío de este código por SMS para seguir.");
-        var consent = new SmsConsent(notice.SmsNoticeId, notice.SmsConsentText, source);
+        var consent = new SmsConsent(notice.Version, notice.SmsNoticeId, notice.SmsConsentText, source);
         return await sms.SendAsync(document, phone, consent, ct);
     }
 
@@ -205,7 +216,7 @@ public class AuthService(
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
-        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
         var email = AccountEmail.ForPatient(document);
         var firstName = command.FirstName.Trim();
         var lastName = command.LastName.Trim();
@@ -271,7 +282,7 @@ public class AuthService(
 
     public async Task<RegistrationCodeDto> AddEmailAsync(AddEmailCommand command, CancellationToken ct)
     {
-        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
         var account = await AccountWithoutEmailAsync(ct);
         if (!await users.CheckPasswordAsync(account.Id, command.Password, ct))
             throw new BusinessRuleException("La contraseña no es correcta.");
@@ -280,7 +291,7 @@ public class AuthService(
 
     public async Task ConfirmEmailAsync(ConfirmEmailCommand command, CancellationToken ct)
     {
-        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
         var email = EmailAddress(command.Email);
         var account = await AccountWithoutEmailAsync(ct);
         await codes.VerifyAsync(email, account.Binding, EmailPurpose.AddEmail, command.ChallengeId, command.Code, ct);
@@ -308,6 +319,7 @@ public class AuthService(
 
     public async Task SendRecoveryAsync(string email, Guid id, CancellationToken ct)
     {
+        if (ControllerDetails.Required(await clinicSettings.GetAsync(ct))) return;
         if (await RecoveryAccountAsync(email, ct) is { } account)
             await codes.SendAsync(email, account.Binding, EmailPurpose.Recovery, id, ct);
     }
@@ -337,6 +349,11 @@ public class AuthService(
             ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
         var user = await users.FindByIdAsync(grant.UserId, ct)
             ?? throw new UnauthorizedException("La sesión expiró. Volvé a ingresar.");
+        if (user.Role != TenantRole.TenantAdmin && ControllerDetails.Required(await clinicSettings.GetAsync(ct)))
+        {
+            await sessions.RevokeAsync(grant.RawToken, ct);
+            throw new UnauthorizedException(ClinicSettingsService.PendingSetup);
+        }
         if (await IsInactiveEmployeeAsync(user.Id, ct))
             throw new UnauthorizedException("Esta cuenta está dada de baja.");
         return new IssuedSession(Access(user, user.Name), grant.RawToken, grant.Expires);

@@ -11,11 +11,13 @@ namespace ClinicaSaaS.Api.Controllers;
 public class AuthController(AuthService auth) : ApiController
 {
     [AllowAnonymous]
+    [DuringSetup]
     [HttpPost("ingreso")]
     public Task<IActionResult> Login(LoginCommand command, CancellationToken ct) =>
         Issue(() => auth.LoginTenantAsync(command, ct));
 
     [Authorize]
+    [DuringSetup]
     [HttpPost("/api/cuenta/clave")]
     public Task<IActionResult> ChangePassword(ChangePasswordCommand command, CancellationToken ct) =>
         Issue(() => auth.ChangePasswordAsync(command, ct));
@@ -68,6 +70,7 @@ public class AuthController(AuthService auth) : ApiController
         Run(() => auth.RecoverPasswordAsync(command, ct));
 
     [AllowAnonymous]
+    [DuringSetup]
     [HttpPost("renovar")]
     public async Task<IActionResult> Refresh(CancellationToken ct)
     {
@@ -85,6 +88,7 @@ public class AuthController(AuthService auth) : ApiController
     }
 
     [AllowAnonymous]
+    [DuringSetup]
     [HttpPost("salir")]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {

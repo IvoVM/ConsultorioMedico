@@ -69,7 +69,7 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
         {
             Id = id,
             PhoneKey = phoneKey,
-            NoticeVersion = PrivacyService.NoticeVersion,
+            NoticeVersion = consent.Version,
             NoticeId = consent.NoticeId,
             Text = consent.Text,
             Source = consent.Source,

@@ -16,6 +16,14 @@ public class ClinicSettings
     public bool AutoAuthorize { get; set; }
     // How many overbooks each professional may get per day: null means no limit, 0 means none at all.
     public int? MaxOverbooksPerDay { get; set; }
+    // The data controller may differ from the issuer of fiscal receipts.
+    public string? ControllerName { get; set; }
+    public string? ControllerTaxId { get; set; }
+    public string? ControllerAddress { get; set; }
+    public string? ControllerLocality { get; set; }
+    public string? ControllerProvince { get; set; }
+    public string? ControllerEmail { get; set; }
+    public int ControllerRevision { get; set; }
     // Where patients ask to see, fix or delete their data (an email, a phone, the desk); the privacy notice shows it.
     public string? PrivacyContact { get; set; }
 }

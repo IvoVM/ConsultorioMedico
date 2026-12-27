@@ -114,6 +114,13 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
             e.Property(c => c.Name).HasMaxLength(120);
             e.Property(c => c.TaxId).HasMaxLength(11);
             e.Property(c => c.TaxCondition).HasConversion<string>().HasMaxLength(30);
+            e.Property(c => c.ControllerName).HasMaxLength(160);
+            e.Property(c => c.ControllerTaxId).HasMaxLength(11);
+            e.Property(c => c.ControllerAddress).HasMaxLength(200);
+            e.Property(c => c.ControllerLocality).HasMaxLength(100);
+            e.Property(c => c.ControllerProvince).HasMaxLength(100);
+            e.Property(c => c.ControllerEmail).HasMaxLength(254);
+            e.Property(c => c.ControllerRevision).IsConcurrencyToken();
             e.Property(c => c.PrivacyContact).HasMaxLength(160);
         });
         builder.Entity<PrivacyConsent>(e =>
