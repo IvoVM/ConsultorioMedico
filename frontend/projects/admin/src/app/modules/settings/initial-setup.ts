@@ -12,15 +12,15 @@ import { ControllerForm } from './controller-form';
     <ui-auth-frame [clinic]="clinicName()" [wide]="true">
       <header class="mb-5">
         <p class="auth-step">Configuración inicial</p>
-        <h1 class="mt-2 text-3xl font-bold tracking-tight">Responsable de los datos</h1>
-        <p class="mt-2 text-muted">Completá estos datos para habilitar la administración, el portal y la app.</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight">Datos de la clínica</h1>
+        <p class="mt-2 text-muted">Completá los siete campos obligatorios para habilitar la administración, el portal y la app.</p>
       </header>
       <app-controller-form [initial]="true" (saved)="enter()" />
       <button type="button" class="auth-link mt-5" (click)="logout()">Cerrar sesión</button>
       <aside class="auth-aside">
         <h2>Quién responde por los datos de tus pacientes</h2>
         <p>Indicá la persona o entidad responsable de la base de pacientes. Puede ser un profesional o la institución.</p>
-        <p>Después podés actualizar estos datos en <strong>Configuración → Privacidad</strong>.</p>
+        <p>Después podés actualizar estos datos en <strong>Configuración → General</strong>.</p>
       </aside>
     </ui-auth-frame>
   `,

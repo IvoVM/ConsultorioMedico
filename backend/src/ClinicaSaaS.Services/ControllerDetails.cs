@@ -4,24 +4,27 @@ using ClinicaSaaS.Domain;
 
 namespace ClinicaSaaS.Services;
 
-public sealed record ControllerDetails(string Name, string TaxId, string Address, string Locality,
-    string Province, string Email, int Revision)
+public sealed record ControllerDetails(string ClinicName, string Name, string TaxId, string Address, string Locality,
+    string Province, string Email, int Revision, string? PrivacyContact = null)
 {
     public static ControllerDetails From(ClinicSettings clinic) => new(
-        clinic.ControllerName ?? "", clinic.ControllerTaxId ?? "", clinic.ControllerAddress ?? "",
+        clinic.Name, clinic.ControllerName ?? "", clinic.ControllerTaxId ?? "", clinic.ControllerAddress ?? "",
         clinic.ControllerLocality ?? "", clinic.ControllerProvince ?? "", clinic.ControllerEmail ?? "",
-        clinic.ControllerRevision);
+        clinic.ControllerRevision, clinic.PrivacyContact);
 
     public static bool Required(ClinicSettings clinic) => From(clinic).Issue() != null;
 
-    public ControllerDetails Normalize() => new(Name.Trim(), TaxId.Trim().Replace("-", ""), Address.Trim(),
-        Locality.Trim(), Province.Trim(), Email.Trim(), Revision);
+    public ControllerDetails Normalize() => new(ClinicName.Trim(), Name.Trim(), TaxId.Trim().Replace("-", ""), Address.Trim(),
+        Locality.Trim(), Province.Trim(), Email.Trim(), Revision, string.IsNullOrWhiteSpace(PrivacyContact) ? null : PrivacyContact.Trim());
 
     private static bool Invalid(string text, int max) =>
         string.IsNullOrWhiteSpace(text) || text.Length > max || text.Any(char.IsControl) || !text.Any(char.IsLetter);
 
     public string? Issue()
     {
+        if (string.IsNullOrWhiteSpace(ClinicName) || ClinicName.Length > 120 || ClinicName.Any(char.IsControl))
+            return "Ingresá el nombre de la clínica (hasta 120 caracteres).";
+        if (PrivacyContact is { Length: > 160 }) return "El contacto adicional admite hasta 160 caracteres.";
         if (Invalid(Name, 160)) return "Ingresá el nombre completo o la razón social del responsable.";
         if (!Regex.IsMatch(TaxId, @"\A(?:[0-9]{11}|[0-9]{2}-[0-9]{8}-[0-9])\z") ||
             TaxId.Replace("-", "") == "00000000000" || !BillingRules.IsValidTaxId(TaxId))

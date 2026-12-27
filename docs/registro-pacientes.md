@@ -6,12 +6,12 @@ El correo es el medio predeterminado. El teléfono sigue siendo necesario para c
 
 ## Primera apertura de Administración
 
-Cada consultorio completa una vez los datos del responsable. La migración `RequireClinicController` conserva los datos existentes. Al actualizar una instalación que todavía no tenga los seis datos, coordiná el primer ingreso con el administrador. El portal, la app y el resto de la API quedan bloqueados hasta que los guarde, incluso en la demo.
+Cada consultorio confirma su nombre y los datos del responsable. La migración `RequireClinicController` conserva los datos existentes. Al actualizar una instalación que todavía no tenga todos los datos obligatorios, coordiná el primer ingreso con el administrador. El portal, la app y el resto de la API quedan bloqueados hasta que los guarde, incluso en la demo.
 
 1. Ingresá a Administración con el documento y la contraseña del administrador. En una instalación nueva fuera de la demo, configurá antes `Seed__AdminDocument` y `Seed__AdminPassword`. El primer ingreso requiere cambiar la clave temporal. Un documento ya asignado se conserva al reiniciar.
-2. Completá nombre completo o razón social, CUIT, domicilio legal, localidad, provincia y correo de privacidad. El sistema propone los valores disponibles, incluidos los antiguos `Privacy__ControllerName` y `Privacy__ControllerAddress` del servidor. Revisá que la calle y la numeración no repitan la localidad o la provincia.
+2. Completá el nombre público de la clínica y los datos del responsable (nombre completo o razón social, CUIT, domicilio legal, localidad, provincia y correo de contacto). El sistema propone los valores disponibles, incluidos los antiguos `Privacy__ControllerName` y `Privacy__ControllerAddress` del servidor. Revisá que la calle y la numeración no repitan la localidad o la provincia.
 3. Elegí **Guardar y habilitar el consultorio**. La API valida los campos y el dígito verificador del CUIT. El CUIT del responsable es independiente del fiscal y no aparece en el aviso público. Usá datos ficticios en la demo.
-4. Para actualizarlos, abrí **Configuración → Privacidad**. Los cambios quedan auditados y actualizan la versión del aviso. Las autorizaciones previas para WhatsApp requieren renovación al cambiar la versión. En **Configuración → General** se puede mantener un contacto adicional.
+4. Para actualizarlos, abrí **Configuración → General → Datos de la clínica**. Los cambios quedan auditados y actualizan la versión del aviso. Las autorizaciones previas para WhatsApp requieren renovación al cambiar la versión. En el mismo formulario podés agregar otro correo o teléfono opcional para el aviso.
 
 El estado público `GET /api/clinica` informa `setupRequired`. Mientras sea verdadero solo se habilita la gestión de la sesión del administrador y la configuración inicial. La API rechaza las demás operaciones. Quienes hayan abierto antes el portal o la app pueden pulsar **Reintentar** una vez completada la configuración.
 

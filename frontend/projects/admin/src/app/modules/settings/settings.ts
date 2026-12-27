@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { ClinicService, ClinicSettingsDto, TaxCondition, errorMessage } from 'sdk';
 import { SelectOption, TabItem, ToastService, UiButton, UiField, UiSelect, UiSkeleton, UiSwitch, UiTabs, UiHelp } from 'ui';
 import { firstValueFrom } from 'rxjs';
-import { clinicName } from '../../clinic-name';
 import { ControllerForm } from './controller-form';
 import { SettingsTab, settingsTabLabels } from './models/settings-tab';
 import { taxConditionLabels } from './models/tax-condition-labels';
@@ -18,7 +17,6 @@ export class SettingsPage {
   readonly settingsTab = SettingsTab;
   readonly tabs: TabItem[] = [
     { key: SettingsTab.General, label: settingsTabLabels[SettingsTab.General], icon: 'apartment' },
-    { key: SettingsTab.Privacy, label: settingsTabLabels[SettingsTab.Privacy], icon: 'health_and_safety' },
     { key: SettingsTab.Turnos, label: settingsTabLabels[SettingsTab.Turnos], icon: 'more_time' },
     { key: SettingsTab.Facturacion, label: settingsTabLabels[SettingsTab.Facturacion], icon: 'receipt_long' },
   ];
@@ -32,21 +30,13 @@ export class SettingsPage {
   readonly dirty = computed(() => {
     const saved = this.saved();
     const draft = this.draft();
-    return !!saved && !!draft && (['name', 'billingEnabled', 'autoInvoice', 'fiscalEnabled', 'taxId', 'taxCondition', 'pointOfSale', 'autoAuthorize', 'maxOverbooksPerDay', 'privacyContact'] as const).some((key) => (draft[key] ?? null) !== (saved[key] ?? null));
+    return !!saved && !!draft && (['billingEnabled', 'autoInvoice', 'fiscalEnabled', 'taxId', 'taxCondition', 'pointOfSale', 'autoAuthorize', 'maxOverbooksPerDay'] as const).some((key) => (draft[key] ?? null) !== (saved[key] ?? null));
   });
 
   constructor() {
     void firstValueFrom(this.clinic.clinicSettings())
       .then((settings) => this.reset(settings))
       .catch((error) => this.error.set(errorMessage(error)));
-  }
-
-  setName(name: string) {
-    this.draft.update((draft) => draft && { ...draft, name });
-  }
-
-  setPrivacyContact(privacyContact: string) {
-    this.draft.update((draft) => draft && { ...draft, privacyContact: privacyContact.trim() ? privacyContact : null });
   }
 
   setBilling(billingEnabled: boolean) {
@@ -97,17 +87,12 @@ export class SettingsPage {
   async save() {
     const draft = this.draft();
     if (!draft || !this.dirty()) return;
-    if (!draft.name.trim()) {
-      this.tab.set(SettingsTab.General);
-      this.error.set('Escribí el nombre de la clínica.');
-      return;
-    }
     this.error.set('');
     this.saving.set(true);
     try {
-      const settings = await firstValueFrom(this.clinic.saveClinicSettings({ ...draft, name: draft.name.trim() }));
+      const { name, privacyContact, ...options } = draft;
+      const settings = await firstValueFrom(this.clinic.saveClinicSettings(options));
       this.reset(settings);
-      clinicName.set(settings.name);
       this.toasts.success('Configuración guardada', 'Los cambios ya rigen para toda la clínica.');
     } catch (error) {
       this.error.set(errorMessage(error));

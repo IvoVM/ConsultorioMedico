@@ -40,7 +40,7 @@ const preference = 'clinica.theme';
 })
 export class UiThemeToggle {
   private readonly root = inject(DOCUMENT).documentElement;
-  readonly dark = signal(true);
+  readonly dark = signal(false);
 
   constructor() {
     let theme = this.root.dataset['theme'];
@@ -72,7 +72,7 @@ export class UiThemeToggle {
   }
 
   private apply(theme?: string | null) {
-    this.dark.set(theme !== Theme.Soft);
+    this.dark.set(theme === Theme.Dark);
     this.root.dataset['theme'] = this.dark() ? Theme.Dark : Theme.Soft;
   }
 }

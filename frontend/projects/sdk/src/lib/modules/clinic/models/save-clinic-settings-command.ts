@@ -2,7 +2,7 @@
 import type { TaxCondition } from './tax-condition';
 
 export interface SaveClinicSettingsCommand {
-  name: string;
+  name?: string;
   billingEnabled: boolean;
   autoInvoice: boolean;
   fiscalEnabled?: boolean;

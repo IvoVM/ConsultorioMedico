@@ -73,9 +73,9 @@
   --auth-shade: #1238421c;
 }
 
-/* El modo oscuro es el predeterminado en pantalla. Las impresiones usan tinta oscura. */
+/* El modo oscuro se activa solo por elección del usuario. Las impresiones usan tinta oscura. */
 @media screen {
-  :root:not([data-theme='soft']) {
+  :root[data-theme='dark'] {
     color-scheme: dark;
     --color-ink: #e2edef;
     --color-muted: #abc1ca;

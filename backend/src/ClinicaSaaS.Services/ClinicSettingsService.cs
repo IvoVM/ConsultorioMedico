@@ -13,7 +13,7 @@ public class ClinicSettingsService(
     PhonePrivacySettings defaults,
     IUnitOfWork unitOfWork)
 {
-    public const string PendingSetup = "El consultorio todavía no está habilitado. Administración debe completar los datos del responsable.";
+    public const string PendingSetup = "El consultorio todavía no está habilitado. Administración debe completar los datos de la clínica y del responsable.";
 
     public async Task<ClinicSettingsDto> GetAsync(CancellationToken ct) => ToDto(await store.GetAsync(ct));
 
@@ -49,6 +49,8 @@ public class ClinicSettingsService(
             if (settings.ControllerRevision != data.Revision)
                 throw new ConflictException("Otro administrador modificó los datos. Volvé a cargar el formulario.");
             if (ControllerDetails.From(settings) == data) return data;
+            settings.Name = data.ClinicName;
+            settings.PrivacyContact = data.PrivacyContact;
             settings.ControllerName = data.Name;
             settings.ControllerTaxId = data.TaxId;
             settings.ControllerAddress = data.Address;
@@ -71,7 +73,18 @@ public class ClinicSettingsService(
         if (command.BillingEnabled && command.FiscalEnabled && !fiscal.Available)
             throw new BusinessRuleException("La factura electrónica todavía no está conectada con ARCA en este consultorio, así que no se puede prender.");
         var settings = await store.GetAsync(ct);
-        settings.Name = command.Name.Trim();
+        // Older clients submit the clinic identity here. New clients save it together with the controller.
+        if (command.Name != null)
+        {
+            var name = command.Name.Trim();
+            var contact = string.IsNullOrWhiteSpace(command.PrivacyContact) ? null : command.PrivacyContact.Trim();
+            if (name != settings.Name || contact != settings.PrivacyContact)
+            {
+                settings.Name = name;
+                settings.PrivacyContact = contact;
+                settings.ControllerRevision++;
+            }
+        }
         settings.BillingEnabled = command.BillingEnabled;
         // Automatic and electronic invoices only make sense while the clinic issues invoices at all.
         settings.AutoInvoice = command.BillingEnabled && command.AutoInvoice;
@@ -82,7 +95,6 @@ public class ClinicSettingsService(
         settings.PointOfSale = command.PointOfSale;
         settings.AutoAuthorize = settings.FiscalEnabled && command.AutoAuthorize;
         settings.MaxOverbooksPerDay = command.MaxOverbooksPerDay;
-        settings.PrivacyContact = string.IsNullOrWhiteSpace(command.PrivacyContact) ? null : command.PrivacyContact.Trim();
         await store.SaveAsync(ct);
         var detail = $"{settings.Name} · facturación {(settings.BillingEnabled ? "sí" : "no")} · automática {(settings.AutoInvoice ? "sí" : "no")} · electrónica {(settings.FiscalEnabled ? "sí" : "no")} · autorización automática {(settings.AutoAuthorize ? "sí" : "no")} · sobreturnos por día {settings.MaxOverbooksPerDay?.ToString() ?? "sin tope"}";
         await audit.RecordAsync(currentUser.Id, "edicion", "Configuracion", settings.Id.ToString(), detail, ct);

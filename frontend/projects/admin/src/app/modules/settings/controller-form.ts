@@ -3,6 +3,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ClinicService, ControllerDetails, errorMessage } from 'sdk';
 import { ToastService, UiButton, UiField, UiSkeleton } from 'ui';
+import { clinicName } from '../../clinic-name';
 
 @Component({
   selector: 'app-controller-form',
@@ -12,6 +13,7 @@ import { ToastService, UiButton, UiField, UiSkeleton } from 'ui';
 export class ControllerForm {
   private readonly clinic = inject(ClinicService);
   private readonly toasts = inject(ToastService);
+  private stored?: ControllerDetails;
   readonly initial = input(false);
   readonly saved = output<void>();
   readonly draft = signal<ControllerDetails | null>(null);
@@ -29,7 +31,8 @@ export class ControllerForm {
     this.conflict.set(false);
     this.draft.set(null);
     try {
-      this.draft.set(await firstValueFrom(this.clinic.controllerDetails()));
+      this.stored = await firstValueFrom(this.clinic.controllerDetails());
+      this.draft.set({ ...this.stored });
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {
@@ -37,19 +40,28 @@ export class ControllerForm {
     }
   }
 
+  reset(form: NgForm) {
+    if (!this.stored) return;
+    this.draft.set({ ...this.stored });
+    form.resetForm(this.stored);
+    this.error.set('');
+  }
+
   async save(form: NgForm) {
     const data = this.draft();
     if (!data || this.busy() || this.conflict()) return;
-    if (form.invalid) {
+    if (form.invalid || !data.clinicName.trim()) {
       form.control.markAllAsTouched();
-      this.error.set('Completá los datos obligatorios y revisá el formato del CUIT y del correo.');
+      this.error.set(!data.clinicName.trim() ? 'Escribí el nombre de la clínica.' : 'Completá los datos obligatorios y revisá el CUIT y el correo.');
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
       const result = await firstValueFrom(this.clinic.saveControllerDetails(data));
-      this.draft.set(result);
+      this.stored = result;
+      this.reset(form);
+      clinicName.set(result.clinicName);
       this.toasts.success('Datos guardados', this.initial() ? 'El consultorio ya está habilitado.' : 'Actualizamos el aviso de privacidad.');
       this.saved.emit();
     } catch (error) {

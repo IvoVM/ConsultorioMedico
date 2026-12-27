@@ -27,7 +27,7 @@ public record ConsentDto(ConsentKind Kind, ConsentChannel Channel, string Notice
 public record AcceptPrivacyCommand(string? PrivacyVersion);
 public record CloseAccountCommand(string Password);
 public record SaveClinicSettingsCommand(
-    string Name,
+    string? Name,
     bool BillingEnabled,
     bool AutoInvoice,
     bool FiscalEnabled = false,

@@ -135,7 +135,8 @@ public class SaveClinicSettingsValidator : AbstractValidator<SaveClinicSettingsC
 {
     public SaveClinicSettingsValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(120).Must(name => !name!.Any(char.IsControl))
+            .When(x => x.Name != null);
         When(x => x.BillingEnabled && x.FiscalEnabled, () =>
         {
             RuleFor(x => x.TaxId).Must(BillingRules.IsValidTaxId).WithMessage("El CUIT no es válido.");

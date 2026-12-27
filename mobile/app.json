@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "consultorio",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#101e28",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#cededc",
     "ios": {
       "supportsTablet": true
     },
