@@ -62,7 +62,7 @@ internal sealed class RegistrationSms(TenantDbContext db, ISmsGateway gateway, J
                 "Sends" = CASE WHEN c."WindowStart" <= {cutoff} THEN 1 ELSE c."Sends" + 1 END
             WHERE c."SentAt" <= {now.AddSeconds(-ResendSeconds)} AND (c."WindowStart" <= {cutoff} OR c."Sends" < 3)
             """, ct);
-        if (reserved == 0) throw new SmsLimitException();
+        if (reserved == 0) throw new CodeLimitException();
 
         // This must be durable before the provider can send, including when signup is abandoned.
         db.SmsConsentReceipts.Add(new SmsConsentReceipt

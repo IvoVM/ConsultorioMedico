@@ -48,9 +48,12 @@ internal static class ErrorMap
         ForbiddenException forbidden => new(StatusCodes.Status403Forbidden, forbidden.Message),
         ConflictException conflict => new(StatusCodes.Status409Conflict, conflict.Message),
         AccountChoiceException choice => new(StatusCodes.Status409Conflict, choice.Message),
-        SmsLimitException limit => new(StatusCodes.Status429TooManyRequests, limit.Message),
+        EmailUnavailableException email => new(StatusCodes.Status503ServiceUnavailable, email.Message),
+        CodeLimitException limit => new(StatusCodes.Status429TooManyRequests, limit.Message),
         SmsUnavailableException sms => new(StatusCodes.Status503ServiceUnavailable, sms.Message),
         BusinessRuleException rule => new(StatusCodes.Status400BadRequest, rule.Message),
+        DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_VerifiedEmail" } } =>
+            new(StatusCodes.Status409Conflict, "Ese correo ya está asociado a otra cuenta."),
         // The database refuses two active appointments at the same time in one room or on one piece of equipment
         // (EX_Appointments_RoomNoOverlap, EX_Appointments_EquipmentNoOverlap) or of one professional (EX_Appointments_NoOverlap).
         DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: "EX_Appointments_RoomNoOverlap" } } =>

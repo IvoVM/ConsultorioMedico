@@ -33,6 +33,14 @@ public class AuditInterceptor(ICurrentUser currentUser, TimeProvider clock) : Sa
                     && (entry.Property(a => a.Status).IsModified || entry.Property(a => a.Start).IsModified || entry.Property(a => a.ProfessionalId).IsModified));
             if (!changed) continue;
             var appointment = entry.Entity;
+            if (entry.State == EntityState.Modified && entry.Property(a => a.Start).IsModified)
+            {
+                // A new slot has its own confirmation, reminder and retry budget.
+                appointment.WhatsAppConfirmedStart = null;
+                appointment.WhatsAppRemindedStart = null;
+                appointment.WhatsAppAttempts = 0;
+                appointment.WhatsAppRetryAt = null;
+            }
             context.Add(new AppointmentChange
             {
                 Id = Guid.NewGuid(),

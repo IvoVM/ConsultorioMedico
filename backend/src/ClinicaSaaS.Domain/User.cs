@@ -11,6 +11,11 @@ public class TenantUser : IdentityUser<Guid>
     public byte[]? ProfilePhoto { get; set; }
     // A claimed document is a login identifier, never a right to read a client file.
     public string? PendingDocument { get; set; }
+    // Legacy Identity usernames are internal addresses, never password recovery destinations.
+    public string? VerifiedEmail { get; set; }
+    public string? WhatsAppPhone { get; set; }
+    public DateTimeOffset? WhatsAppAcceptedAt { get; set; }
+    public string? WhatsAppNoticeVersion { get; set; }
     public bool MustChangePassword { get; set; }
     public string Name => $"{FirstName} {LastName}".Trim();
 

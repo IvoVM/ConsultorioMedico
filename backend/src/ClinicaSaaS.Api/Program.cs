@@ -28,6 +28,13 @@ builder.Services.AddClinicaJwt(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddHostedService<RetentionSweeper>();
+builder.Services.AddHttpClient(nameof(AppointmentMessages), client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers();
+builder.Services.AddHostedService<AppointmentMessages>();
+builder.Services.AddSingleton<RecoveryQueue>();
+builder.Services.AddSingleton<IRecoveryQueue>(sp => sp.GetRequiredService<RecoveryQueue>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RecoveryQueue>());
 // The public request form is open to anyone, so each address gets a few tries per window.
 builder.Services.AddRateLimiter(options =>
 {
@@ -41,8 +48,8 @@ builder.Services.AddRateLimiter(options =>
         RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 });
     options.AddPolicy(RateLimits.PublicRequests, http => PerAddress(http, 5));
-    options.AddPolicy(RateLimits.SmsSend, http => PerAddress(http, 5));
-    options.AddPolicy(RateLimits.SmsCheck, http => PerAddress(http, 15));
+    options.AddPolicy(RateLimits.CodeSend, http => PerAddress(http, 5));
+    options.AddPolicy(RateLimits.CodeCheck, http => PerAddress(http, 15));
 });
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithExposedHeaders(RefreshHeader.Name)));

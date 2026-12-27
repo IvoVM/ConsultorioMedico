@@ -1,6 +1,6 @@
 import type { BackgroundKind, ClinicalEntryKind } from './clinical';
 import { sessionStore, type Session } from './session';
-import type { InvoiceStatus, LoginAccount, PaymentMethod, SmsConsentSource } from './status';
+import type { InvoiceStatus, LoginAccount, PaymentMethod, SmsConsentSource, VerificationChannel } from './status';
 
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
 
@@ -21,7 +21,7 @@ export type TokenDto = {
 
 export type Clinic = { slug: string; name: string };
 // The privacy notice a person reads before giving their data; its version is what they agree to.
-export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; sections: { title: string; body: string }[] };
+export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; emailReady: boolean; whatsAppReady: boolean; whatsAppConsentText: string; sections: { title: string; body: string }[] };
 export type Location = { id: string; name: string; address: string; isActive: boolean };
 export type Specialty = { id: string; name: string };
 export type Service = { id: string; locationId: string; name: string };
@@ -256,7 +256,17 @@ export async function changeTemporaryPassword(token: string, password: string) {
 }
 
 export type RegistrationCode = { challengeId: string; resendAfterSeconds: number; simulated: boolean };
-type RegistrationContact = { documentNumber: string; phone: string; privacyVersion: string };
+export function requestRecovery(email: string) {
+  return request<RegistrationCode>('/api/acceso/recuperacion/codigo', {
+    method: 'POST', body: JSON.stringify({ email }),
+  }, false);
+}
+
+export function recoverPassword(body: { email: string; challengeId: string; code: string; password: string }) {
+  return request<void>('/api/acceso/recuperacion', { method: 'POST', body: JSON.stringify(body) }, false);
+}
+
+type RegistrationContact = { channel: VerificationChannel; email?: string; documentNumber: string; phone: string; privacyVersion: string };
 
 export function sendRegistrationCode(body: RegistrationContact & { smsAccepted: boolean; source: SmsConsentSource; smsNoticeId: string }) {
   return request<RegistrationCode>('/api/acceso/registro/codigo', {
@@ -326,9 +336,13 @@ export const api = {
   },
   professionalInsurers: (professionalId: string) => request<Insurer[]>(`/api/profesionales/${professionalId}/obras-sociales`, {}, false),
   closeAccount: (body: { password: string }) => request<void>('/api/cuenta/privacidad/cerrar-cuenta', { method: 'POST', body: JSON.stringify(body) }),
-  profile: () => request<{ firstName: string; lastName: string; documentNumber: string; phone: string }>('/api/cuenta/perfil'),
-  updateProfile: (body: { firstName: string; lastName: string; phone: string }) =>
-    request<{ firstName: string; lastName: string; documentNumber: string; phone: string }>('/api/cuenta/perfil', { method: 'PUT', body: JSON.stringify(body) }),
+  addEmail: (body: { email: string; password: string; privacyVersion: string }) =>
+    request<RegistrationCode>('/api/cuenta/correo/codigo', { method: 'POST', body: JSON.stringify(body) }),
+  confirmEmail: (body: { email: string; challengeId: string; code: string; privacyVersion: string }) =>
+    request<void>('/api/cuenta/correo', { method: 'POST', body: JSON.stringify(body) }),
+  profile: () => request<{ firstName: string; lastName: string; documentNumber: string; phone: string; whatsAppAccepted: boolean; verifiedEmail?: string }>('/api/cuenta/perfil'),
+  updateProfile: (body: { whatsAppAccepted?: boolean; privacyVersion?: string; firstName: string; lastName: string; phone: string }) =>
+    request<{ firstName: string; lastName: string; documentNumber: string; phone: string; whatsAppAccepted: boolean; verifiedEmail?: string }>('/api/cuenta/perfil', { method: 'PUT', body: JSON.stringify(body) }),
   createRequest: (body: {
     specialtyId: string;
     professionalId: string;

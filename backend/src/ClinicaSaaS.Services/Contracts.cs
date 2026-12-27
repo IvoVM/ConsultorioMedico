@@ -19,7 +19,7 @@ public record ClinicDto(string Slug, string Name, bool BillingEnabled, bool Fisc
 public record ClinicSettingsDto(string Name, bool BillingEnabled, bool AutoInvoice, bool FiscalEnabled, string? TaxId, TaxCondition? TaxCondition, int? PointOfSale, bool AutoAuthorize, int? MaxOverbooksPerDay, string? PrivacyContact, bool FiscalAvailable);
 // The privacy notice a person reads before giving their data; its version is what they agree to.
 public record PrivacyNoticeDto(string Version, string Clinic, IReadOnlyList<PrivacySectionDto> Sections,
-    string PhoneSummary, string SmsConsentText, string SmsNoticeId, bool SmsNoticeReady);
+    string PhoneSummary, string SmsConsentText, string SmsNoticeId, bool SmsNoticeReady, bool EmailReady, bool WhatsAppReady, string WhatsAppConsentText);
 public record PrivacySectionDto(string Title, string Body);
 // What the patient agreed to, and whether that covers the notice in force today.
 public record PrivacyCenterDto(string NoticeVersion, bool AcceptedCurrent, IReadOnlyList<ConsentDto> Consents);
@@ -40,14 +40,20 @@ public record SaveClinicSettingsCommand(
 
 public record LoginCommand(string DocumentNumber, string Password, LoginAccount? Account = null);
 public record ChangePasswordCommand(string Password);
-public record PatientProfileDto(string FirstName, string LastName, string DocumentNumber, string Phone, byte[]? Photo);
-public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone, byte[]? Photo = null);
+public record PatientProfileDto(string FirstName, string LastName, string DocumentNumber, string Phone, byte[]? Photo, bool WhatsAppAccepted = false, string? VerifiedEmail = null);
+public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone, byte[]? Photo = null, bool? WhatsAppAccepted = null, string? PrivacyVersion = null);
 public record TokenDto(string Token, string Email, string Name, string Role, string? TenantSlug, bool MustChangePassword);
 
 public record IssuedSession(TokenDto Access, string RefreshToken, DateTimeOffset RefreshExpires);
 
+public enum VerificationChannel { Email, Sms }
+public record AddEmailCommand(string Email, string Password, string PrivacyVersion);
+public record ConfirmEmailCommand(string Email, Guid ChallengeId, string Code, string PrivacyVersion);
+public record RequestRecoveryCommand(string Email);
+public record RecoverPasswordCommand(string Email, Guid ChallengeId, string Code, string Password);
+
 public record SendRegistrationCodeCommand(string DocumentNumber, string Phone, string? PrivacyVersion,
-    bool SmsAccepted, SmsConsentSource? Source, string? SmsNoticeId);
+    bool SmsAccepted, SmsConsentSource? Source, string? SmsNoticeId, string? Email = null, VerificationChannel Channel = VerificationChannel.Email);
 public record RegistrationCodeDto(Guid ChallengeId, int ResendAfterSeconds, bool Simulated);
 
 public record RegisterPatientCommand(
@@ -58,7 +64,7 @@ public record RegisterPatientCommand(
     string Phone,
     Guid ChallengeId,
     string Code,
-    string? PrivacyVersion = null);
+    string? PrivacyVersion = null, string? Email = null, VerificationChannel Channel = VerificationChannel.Email);
 
 public record LocationDto(Guid Id, string Name, string Address, bool IsActive);
 public record SaveLocationCommand(string Name, string Address);

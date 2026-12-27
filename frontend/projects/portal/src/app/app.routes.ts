@@ -8,6 +8,7 @@ export const routes: Routes = [
   // Sign-in used to be split by audience; old bookmarks land on the single form.
   { path: 'ingreso/empleado', redirectTo: routePath(AppRoute.Ingreso) },
   { path: 'ingreso/cuenta', redirectTo: routePath(AppRoute.Ingreso) },
+  { path: routePath(AppRoute.Recuperar), loadComponent: () => import('./modules/auth/recover').then((m) => m.RecoverPage) },
   { path: routePath(AppRoute.Registro), loadComponent: () => import('./modules/auth/register').then((m) => m.RegisterPage) },
   { path: routePath(AppRoute.Clave), canActivate: [signedInGuard], loadComponent: () => import('./modules/auth/change-password').then((m) => m.ChangePasswordPage) },
   { path: routePath(AppRoute.Paciente), redirectTo: routePath(AppRoute.Reservar) },

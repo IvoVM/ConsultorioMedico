@@ -12,6 +12,7 @@
   } @else {
     <ui-login-form [(documentNumber)]="documentNumber" [(password)]="password"
       [loading]="loading()" [error]="error()" (input)="error.set('')" (signIn)="submit()">
+      <a patientRecovery class="auth-link block" [routerLink]="route.Recuperar">Recuperar por correo electrónico</a>
       <nav class="auth-options" aria-label="Opciones para pacientes">
         <p>¿Todavía no tenés cuenta?</p>
         <a [routerLink]="route.Registro" [info]="registerDraft()" class="auth-create">{{ label.CreatePatient }}</a>

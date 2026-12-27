@@ -74,6 +74,9 @@ public class PatientPrivacyService(
                 client.Phone,
                 client.HistoryNumber
             },
+            communications = await users.Users.Where(u => u.Id == UserId)
+                .Select(u => new { u.VerifiedEmail, u.WhatsAppPhone, u.WhatsAppAcceptedAt, u.WhatsAppNoticeVersion })
+                .SingleAsync(ct),
             administrativeFile = file is null ? null : new
             {
                 file.HealthInsurance,

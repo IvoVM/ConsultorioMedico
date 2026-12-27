@@ -51,6 +51,7 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     public DbSet<CardSettlementLine> CardSettlementLines => Set<CardSettlementLine>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     internal DbSet<SmsConsentReceipt> SmsConsentReceipts => Set<SmsConsentReceipt>();
+    internal DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
     internal DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<ClinicSettings> ClinicSettings => Set<ClinicSettings>();
@@ -73,6 +74,13 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
             e.Property(x => x.NoticeId).HasMaxLength(64);
             e.Property(x => x.Source).HasConversion<string>().HasMaxLength(16);
         });
+        builder.Entity<EmailChallenge>(e =>
+        {
+            e.HasKey(x => x.DestinationKey);
+            e.HasIndex(x => x.SentAt);
+            e.Property(x => x.DestinationKey).HasMaxLength(64);
+            e.Property(x => x.Proof).HasMaxLength(64);
+        });
         builder.Entity<RegistrationChallenge>(e =>
         {
             e.HasKey(x => x.PhoneKey);
@@ -83,6 +91,8 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
         });
         builder.Entity<TenantUser>(e =>
         {
+            e.Property(u => u.VerifiedEmail).HasMaxLength(254);
+            e.HasIndex(u => u.VerifiedEmail).IsUnique();
             e.Property(u => u.PendingDocument).HasMaxLength(20);
             e.HasIndex(u => u.PendingDocument).IsUnique();
             e.ToTable("Users");

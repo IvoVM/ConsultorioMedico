@@ -223,13 +223,30 @@ public static class DependencyInjection
             })
             .AddEntityFrameworkStores<TenantDbContext>();
 
-        services.AddSingleton(provider => new PhonePrivacySettings(
-            configuration["Privacy:ControllerName"]?.Trim(),
-            configuration["Privacy:ControllerAddress"]?.Trim(),
-            configuration["Privacy:SmsProcessingCountries"]?.Trim(),
-            provider.GetRequiredService<IHostEnvironment>().IsDevelopment() &&
-            provider.GetRequiredService<ICurrentTenant>().Slug == ClinicSeeder.DemoSlug &&
-            !configuration.GetSection("Twilio").Exists()));
+        bool Has(params string[] names) => names.All(key => !string.IsNullOrWhiteSpace(configuration[key]));
+        services.AddSingleton(provider =>
+        {
+            var demo = provider.GetRequiredService<IHostEnvironment>().IsDevelopment() &&
+                provider.GetRequiredService<ICurrentTenant>().Slug == ClinicSeeder.DemoSlug;
+            var smsDemo = demo && !configuration.GetSection("Twilio").Exists();
+            var whatsAppDemo = demo && !configuration.GetSection("WhatsApp").Exists();
+            return new PhonePrivacySettings(
+                configuration["Privacy:ControllerName"]?.Trim(),
+                configuration["Privacy:ControllerAddress"]?.Trim(),
+                configuration["Privacy:SmsProcessingCountries"]?.Trim(),
+                smsDemo,
+                configuration.GetValue<bool>("Communications:SmsEnabled") &&
+                    (smsDemo || Has("Twilio:ServiceSid", "Twilio:ApiKeySid", "Twilio:ApiKeySecret")),
+                demo && !configuration.GetSection("Smtp").Exists(),
+                Has("Smtp:Host", "Smtp:From", "Smtp:Username", "Smtp:Password"),
+                whatsAppDemo && configuration.GetValue<bool>("Communications:WhatsAppEnabled"),
+                configuration.GetValue<bool>("Communications:WhatsAppEnabled") &&
+                    Has("WhatsApp:AccountSid", "WhatsApp:ApiKeySid", "WhatsApp:ApiKeySecret", "WhatsApp:From",
+                        "WhatsApp:ConfirmationSid", "WhatsApp:ReminderSid"),
+                configuration["Privacy:EmailProcessingCountries"]?.Trim(),
+                configuration["Privacy:WhatsAppProcessingCountries"]?.Trim());
+        });
+        services.AddScoped<IEmailCodes, EmailCodes>();
         services.AddScoped<IRegistrationSms, RegistrationSms>();
         services.AddMemoryCache();
         services.AddHttpClient<TwilioVerify>(client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -237,7 +254,7 @@ public static class DependencyInjection
             .RemoveAllLoggers();
         services.AddScoped<ISmsGateway>(provider =>
         {
-            if (provider.GetRequiredService<PhonePrivacySettings>().Simulated)
+            if (provider.GetRequiredService<PhonePrivacySettings>().SmsSimulated)
                 return ActivatorUtilities.CreateInstance<DemoSmsGateway>(provider);
             return provider.GetRequiredService<TwilioVerify>();
         });

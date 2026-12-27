@@ -17,6 +17,9 @@ public class AuthService(
     IEmployeeStore employees,
     ICurrentUser currentUser,
     IRegistrationSms sms,
+    IEmailCodes codes,
+    IRecoveryQueue recovery,
+    PhonePrivacySettings communications,
     PrivacyService privacy)
 {
     // One sign-in for everyone. A document can hold a staff account and a patient account (a secretary who is also
@@ -70,14 +73,16 @@ public class AuthService(
     {
         var id = AccountId;
         var user = await users.Users.Where(u => u.Id == id)
-            .Select(u => new { u.Role, u.FirstName, u.LastName, u.PhoneNumber, u.PendingDocument, u.ProfilePhoto })
+            .Select(u => new { u.Role, u.FirstName, u.LastName, u.PhoneNumber, u.PendingDocument, u.ProfilePhoto, u.VerifiedEmail, u.WhatsAppPhone, u.WhatsAppNoticeVersion })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role == TenantRole.Patient)
         {
+            bool Accepted(string? phone) => phone != null && user.WhatsAppPhone == phone &&
+                user.WhatsAppNoticeVersion == communications.WhatsAppNoticeVersion;
             if (user.PendingDocument is string document)
-                return new(user.FirstName, user.LastName, document, user.PhoneNumber ?? "", user.ProfilePhoto);
+                return new(user.FirstName, user.LastName, document, user.PhoneNumber ?? "", user.ProfilePhoto, Accepted(user.PhoneNumber), user.VerifiedEmail);
             var client = await OwnClientAsync(ct);
-            return new(client.FirstName, client.LastName, client.DocumentNumber, client.Phone, user.ProfilePhoto);
+            return new(client.FirstName, client.LastName, client.DocumentNumber, client.Phone, user.ProfilePhoto, Accepted(client.Phone), user.VerifiedEmail);
         }
         var employee = await employees.GetByUserAsync(id, ct) ?? throw new NotFoundException("Empleado no encontrado.");
         return new(user.FirstName, user.LastName, employee.DocumentNumber ?? "", user.PhoneNumber ?? "", user.ProfilePhoto);
@@ -95,9 +100,17 @@ public class AuthService(
 
         var user = await users.FindByIdAsync(id, ct) ?? throw new NotFoundException("Usuario no encontrado.");
         string? staffPhone = null;
+        string? contact = null;
         if (user.Role == TenantRole.Patient)
         {
             var phone = PhoneRules.Require(command.Phone);
+            contact = phone;
+            if (command.WhatsAppAccepted == true)
+            {
+                PrivacyService.RequireAccepted(command.PrivacyVersion);
+                if (!communications.WhatsAppReady || !phone.Replace(" ", "").Skip(3).All(char.IsAsciiDigit))
+                    throw new BusinessRuleException("Revisá la disponibilidad de WhatsApp y tu celular.");
+            }
             if (await users.Users.AnyAsync(u => u.Id == id && u.PendingDocument != null, ct))
                 staffPhone = phone;
             else
@@ -116,7 +129,7 @@ public class AuthService(
         }
 
         // Identity saves the tracked patient and the account in the same database transaction.
-        await users.UpdateOwnProfileAsync(id, first, last, staffPhone, command.Photo, ct);
+        await users.UpdateOwnProfileAsync(id, first, last, staffPhone, command.Photo, ct, command.WhatsAppAccepted, contact);
         return await ProfileAsync(ct);
     }
 
@@ -170,13 +183,18 @@ public class AuthService(
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
-        if (!command.SmsAccepted || command.Source is not { } source || !Enum.IsDefined(source))
-            throw new BusinessRuleException("Autorizá el envío de este código por SMS para seguir.");
+        var phone = PhoneRules.Require(command.Phone);
         var notice = await privacy.NoticeAsync(ct);
         if (command.SmsNoticeId != notice.SmsNoticeId)
             throw new BusinessRuleException("Cambió el aviso de privacidad. Actualizá la página y volvé a leerlo.");
+        if (command.Channel == VerificationChannel.Email)
+            return await codes.SendAsync(EmailAddress(command.Email), RegistrationBinding(document, phone, notice), EmailPurpose.Register, Guid.NewGuid(), ct);
+        if (command.Channel != VerificationChannel.Sms || !communications.SmsNoticeReady)
+            throw new SmsUnavailableException();
+        if (!command.SmsAccepted || command.Source is not { } source || !Enum.IsDefined(source))
+            throw new BusinessRuleException("Autorizá el envío de este código por SMS para seguir.");
         var consent = new SmsConsent(notice.SmsNoticeId, notice.SmsConsentText, source);
-        return await sms.SendAsync(document, PhoneRules.Require(command.Phone), consent, ct);
+        return await sms.SendAsync(document, phone, consent, ct);
     }
 
     public async Task<IssuedSession> RegisterPatientAsync(RegisterPatientCommand command, CancellationToken ct)
@@ -194,7 +212,15 @@ public class AuthService(
         var phone = PhoneRules.Require(command.Phone);
         // Count even failed attempts and consume approval before opening the account transaction.
         var notice = await privacy.NoticeAsync(ct);
-        await sms.VerifyAsync(document, phone, command.ChallengeId, command.Code, notice.SmsNoticeId, ct);
+        string? verifiedEmail = null;
+        if (command.Channel == VerificationChannel.Email)
+        {
+            verifiedEmail = EmailAddress(command.Email);
+            await codes.VerifyAsync(verifiedEmail, RegistrationBinding(document, phone, notice), EmailPurpose.Register, command.ChallengeId, command.Code, ct);
+        }
+        else if (command.Channel == VerificationChannel.Sms && communications.SmsNoticeReady)
+            await sms.VerifyAsync(document, phone, command.ChallengeId, command.Code, notice.SmsNoticeId, ct);
+        else throw new SmsUnavailableException();
         return await unitOfWork.InTransactionAsync(async () =>
         {
             var existing = await clients.Clients
@@ -206,8 +232,10 @@ public class AuthService(
                 await users.Users.AnyAsync(u => u.PendingDocument == document.ToUpper(), ct))
                 throw new ConflictException("Ya hay una cuenta con ese documento. Ingresá o consultá en recepción.");
 
+            if (verifiedEmail != null && await users.Users.AnyAsync(u => u.VerifiedEmail == verifiedEmail, ct))
+                throw new ConflictException("Este correo ya está en uso. Ingresá o recuperá tu contraseña.");
             var user = await users.CreateAsync(email, command.Password, firstName, lastName, TenantRole.Patient, false, ct);
-            await users.SetPendingDocumentAsync(user.Id, document, phone, ct, phoneConfirmed: true);
+            await users.SetPendingDocumentAsync(user.Id, document, phone, ct, phoneConfirmed: verifiedEmail == null, verifiedEmail: verifiedEmail);
             // The account holds its own declarations. Never replace an existing contact or claim prior visits here.
             if (existing is null)
                 await clients.AddAsync(new Client
@@ -219,6 +247,87 @@ public class AuthService(
             await privacy.RecordAsync(document, null, ConsentChannel.SignUp, ct, user.Id);
             await audit.RecordAsync(user.Id, "registro", "Paciente", user.Id.ToString(), null, ct);
             return await IssueAsync(user, ct);
+        }, ct);
+    }
+
+    private static string EmailAddress(string? value)
+    {
+        var email = value?.Trim().ToLowerInvariant();
+        if (email is not { Length: > 3 and <= 254 } ||
+            !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email ||
+            !address.Host.Contains('.') || address.Host.EndsWith(".local") || email.Any(char.IsWhiteSpace))
+            throw new BusinessRuleException("Ingresá un correo electrónico válido.");
+        return email;
+    }
+
+    private static string RegistrationBinding(string document, string phone, PrivacyNoticeDto notice) =>
+        $"{document.ToUpperInvariant()}|{phone}|{notice.SmsNoticeId}";
+
+    private async Task<RecoveryAccount> AccountWithoutEmailAsync(CancellationToken ct) =>
+        await users.Users.Where(u => u.Id == AccountId && u.Role == TenantRole.Patient &&
+                u.VerifiedEmail == null && u.PasswordHash != null && !u.MustChangePassword)
+            .Select(u => new RecoveryAccount(u.Id, u.SecurityStamp)).SingleOrDefaultAsync(ct)
+            ?? throw new ConflictException("Esta cuenta no admite agregar otro correo.");
+
+    public async Task<RegistrationCodeDto> AddEmailAsync(AddEmailCommand command, CancellationToken ct)
+    {
+        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        var account = await AccountWithoutEmailAsync(ct);
+        if (!await users.CheckPasswordAsync(account.Id, command.Password, ct))
+            throw new BusinessRuleException("La contraseña no es correcta.");
+        return await codes.SendAsync(EmailAddress(command.Email), account.Binding, EmailPurpose.AddEmail, Guid.NewGuid(), ct);
+    }
+
+    public async Task ConfirmEmailAsync(ConfirmEmailCommand command, CancellationToken ct)
+    {
+        PrivacyService.RequireAccepted(command.PrivacyVersion);
+        var email = EmailAddress(command.Email);
+        var account = await AccountWithoutEmailAsync(ct);
+        await codes.VerifyAsync(email, account.Binding, EmailPurpose.AddEmail, command.ChallengeId, command.Code, ct);
+        await users.SetVerifiedEmailAsync(account.Id, email, account.Stamp, ct);
+        await audit.RecordAsync(account.Id, "correo verificado", "Usuario", account.Id.ToString(), null, ct);
+    }
+
+    public RegistrationCodeDto RequestRecovery(RequestRecoveryCommand command)
+    {
+        if (!communications.EmailReady) throw new EmailUnavailableException();
+        var id = Guid.NewGuid();
+        recovery.Enqueue(EmailAddress(command.Email), id);
+        return new(id, 60, communications.EmailSimulated);
+    }
+
+    private Task<RecoveryAccount?> RecoveryAccountAsync(string email, CancellationToken ct) =>
+        users.Users.Where(u => u.VerifiedEmail == email && u.Role == TenantRole.Patient &&
+                u.PasswordHash != null && !u.MustChangePassword && (u.PendingDocument != null || u.Client != null))
+            .Select(u => new RecoveryAccount(u.Id, u.SecurityStamp)).SingleOrDefaultAsync(ct);
+
+    private record RecoveryAccount(Guid Id, string? Stamp)
+    {
+        public string Binding => $"{Id:N}|{Stamp}";
+    }
+
+    public async Task SendRecoveryAsync(string email, Guid id, CancellationToken ct)
+    {
+        if (await RecoveryAccountAsync(email, ct) is { } account)
+            await codes.SendAsync(email, account.Binding, EmailPurpose.Recovery, id, ct);
+    }
+
+    public async Task RecoverPasswordAsync(RecoverPasswordCommand command, CancellationToken ct)
+    {
+        var email = EmailAddress(command.Email);
+        if (PasswordRules.Issue(command.Password) is string issue)
+            throw new BusinessRuleException(issue);
+        var user = await RecoveryAccountAsync(email, ct);
+        await codes.VerifyAsync(email, user?.Binding ?? "", EmailPurpose.Recovery, command.ChallengeId, command.Code, ct);
+        if (user == null) throw new BusinessRuleException("El código es incorrecto o venció.");
+        await unitOfWork.InTransactionAsync(async () =>
+        {
+            if (await RecoveryAccountAsync(email, ct) != user)
+                throw new ConflictException("La cuenta cambió. Pedí otro código.");
+            await users.SetPasswordAsync(user.Id, command.Password, ct, user.Stamp);
+            await sessions.RevokeUserAsync(user.Id, ct);
+            await audit.RecordAsync(user.Id, "recuperación por correo", "Usuario", user.Id.ToString(), null, ct);
+            return true;
         }, ct);
     }
 

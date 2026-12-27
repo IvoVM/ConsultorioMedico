@@ -15,7 +15,7 @@ import { UiField } from './ui-field.component';
         [ngModel]="phone()" (ngModelChange)="phone.set($event)" (blur)="normalize()" />
       <span class="mt-1.5 block text-sm text-ink/70">
         @if (registration()) {
-          Necesitás un SMS para crear tu cuenta. Administración usa este número para confirmar turnos y avisarte de cambios o cancelaciones.
+          Administración usa este número para confirmar turnos y avisarte de cambios o cancelaciones.
         } @else if (required()) {
           Administración necesita este número para confirmar turnos y avisar si se reprograman o cancelan. Sin publicidad.
         } @else if (kind() === 'emergency') {

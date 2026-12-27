@@ -20,6 +20,18 @@ public class AuthController(AuthService auth) : ApiController
     public Task<IActionResult> ChangePassword(ChangePasswordCommand command, CancellationToken ct) =>
         Issue(() => auth.ChangePasswordAsync(command, ct));
 
+    [Authorize(Roles = AppRoles.Patient)]
+    [EnableRateLimiting(RateLimits.CodeSend)]
+    [HttpPost("/api/cuenta/correo/codigo")]
+    public Task<IActionResult> AddEmail(AddEmailCommand command, CancellationToken ct) =>
+        Run(() => auth.AddEmailAsync(command, ct));
+
+    [Authorize(Roles = AppRoles.Patient)]
+    [EnableRateLimiting(RateLimits.CodeCheck)]
+    [HttpPost("/api/cuenta/correo")]
+    public Task<IActionResult> ConfirmEmail(ConfirmEmailCommand command, CancellationToken ct) =>
+        Run(() => auth.ConfirmEmailAsync(command, ct));
+
     [Authorize]
     [HttpGet("/api/cuenta/perfil")]
     public Task<IActionResult> Profile(CancellationToken ct) =>
@@ -32,16 +44,28 @@ public class AuthController(AuthService auth) : ApiController
         Run(() => auth.UpdateProfileAsync(command, ct));
 
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimits.SmsSend)]
+    [EnableRateLimiting(RateLimits.CodeSend)]
     [HttpPost("registro/codigo")]
     public Task<IActionResult> SendRegistrationCode(SendRegistrationCodeCommand command, CancellationToken ct) =>
         Run(() => auth.SendRegistrationCodeAsync(command, ct));
 
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimits.SmsCheck)]
+    [EnableRateLimiting(RateLimits.CodeCheck)]
     [HttpPost("registro")]
     public Task<IActionResult> Register(RegisterPatientCommand command, CancellationToken ct) =>
         Issue(() => auth.RegisterPatientAsync(command, ct));
+
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.CodeSend)]
+    [HttpPost("recuperacion/codigo")]
+    public Task<IActionResult> RequestRecovery(RequestRecoveryCommand command) =>
+        Run(() => Task.FromResult(auth.RequestRecovery(command)));
+
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.CodeCheck)]
+    [HttpPost("recuperacion")]
+    public Task<IActionResult> RecoverPassword(RecoverPasswordCommand command, CancellationToken ct) =>
+        Run(() => auth.RecoverPasswordAsync(command, ct));
 
     [AllowAnonymous]
     [HttpPost("renovar")]

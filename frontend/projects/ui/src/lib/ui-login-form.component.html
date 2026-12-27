@@ -25,8 +25,8 @@
     <summary>¿Olvidaste tu contraseña?</summary>
     <p>
       @if (!admin()) {
-        Si sos paciente, acercate al consultorio con tu documento para pedir una clave temporal.
-        Si sos parte del equipo, contactá a administración.
+        <ng-content select="[patientRecovery]" />
+        {{ label.RecoveryHelp }}
       } @else {
         Pedile a otra persona con acceso de administración que te genere una clave temporal.
       }

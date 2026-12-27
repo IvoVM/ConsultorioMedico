@@ -1,12 +1,14 @@
 <ui-auth-frame [clinic]="clinicName()" [wide]="true">
   <form class="auth-form" (input)="error.set('')" (ngSubmit)="challenge() ? register() : sendCode()">
-    @if (challenge(); as sms) {
+    @if (challenge(); as sent) {
       <header>
         <p class="auth-step">Paso 2 de 2</p>
-        <h1>Verificá tu celular</h1>
+        <h1>Verificá tu {{ useSms ? 'celular' : 'correo' }}</h1>
         <p role="status">
-          @if (sms.simulated) {
+          @if (sent.simulated) {
             Demo sin envío real. Buscá el código de prueba en la consola de la API.
+          } @else if (!useSms) {
+            Enviamos el código a <strong>{{ email.trim() }}</strong>. Revisá también el correo no deseado.
           } @else {
             Enviamos un SMS al celular terminado en <strong>{{ phone.slice(-4) }}</strong>.
           }
@@ -19,11 +21,11 @@
       </ui-field>
       <div class="auth-code-actions">
         <button class="auth-link" type="button" (click)="editDetails()" [disabled]="loading()">Editar datos</button>
-        <button class="auth-link" type="button" (click)="sendCode()" [disabled]="loading() || remaining() > 0 || !smsAccepted()">
+        <button class="auth-link" type="button" (click)="sendCode()" [disabled]="loading() || remaining() > 0 || (useSms && !smsAccepted())">
           @if (remaining()) { Reenviar en {{ remaining() }} s } @else { Reenviar código }
         </button>
       </div>
-      @if (!remaining() && notice(); as current) {
+      @if (useSms && !remaining() && notice(); as current) {
         <ui-consent [notice]="current" [label]="current.smsConsentText" [(accepted)]="smsAccepted" />
       }
       <div class="auth-fields">
@@ -42,26 +44,40 @@
         @if (fromRequest()) { <p>Revisá los datos de tu solicitud antes de continuar.</p> }
       </header>
       <ui-consent [notice]="notice()" [infoOnly]="true" />
-      @if (notice() && !notice()?.smsNoticeReady) {
-        <p role="status">{{ label.SmsUnavailable }}</p>
+      @if (notice() && !notice()?.emailReady && !notice()?.smsNoticeReady) {
+        <p role="status">{{ label.RegistrationUnavailable }}</p>
       } @else {
-        <fieldset class="auth-fields" [disabled]="loading() || !notice()?.smsNoticeReady">
+        <fieldset class="auth-fields" [disabled]="loading() || !notice()">
           <ui-field label="Nombre"><input #firstNameInput name="firstName" [(ngModel)]="firstName" required maxlength="80" autocomplete="given-name" /></ui-field>
           <ui-field label="Apellido"><input name="lastName" [(ngModel)]="lastName" required maxlength="80" autocomplete="family-name" /></ui-field>
           <ui-field label="Documento">
             <input name="username" [(ngModel)]="documentNumber" required maxlength="20" autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
           </ui-field>
           <ui-phone-field [phone]="phone" (phoneChange)="phone = $event; smsAccepted.set(false)" [registration]="true" />
+          @if (notice()?.emailReady && notice()?.smsNoticeReady) {
+            <div class="col-span-full flex gap-5" role="group" aria-label="Cómo recibir el código">
+              <label><input type="radio" name="channel" [value]="false" [(ngModel)]="useSms" (change)="smsAccepted.set(false)" /> Correo electrónico</label>
+              <label><input type="radio" name="channel" [value]="true" [(ngModel)]="useSms" /> SMS</label>
+            </div>
+          }
+          @if (!useSms) {
+            <ui-field class="col-span-full" [label]="label.Email">
+              <input type="email" name="email" [(ngModel)]="email" required maxlength="254" autocomplete="email" placeholder="nombre@ejemplo.com" />
+              <span class="mt-1 block text-sm text-muted">Para verificar tu cuenta y recuperar tu contraseña.</span>
+            </ui-field>
+          } @else {
+            <p class="col-span-full">{{ label.SmsOnly }}</p>
+          }
           <ui-consent class="col-span-full" [notice]="notice()" [hideLink]="true" [(accepted)]="accepted" />
-          @if (notice(); as current) {
+          @if (useSms && notice(); as current) {
             <ui-consent class="col-span-full" [notice]="current" [hideLink]="true" [label]="current.smsConsentText" [(accepted)]="smsAccepted" />
           }
         </fieldset>
       }
     }
     @if (error()) { <p role="alert">{{ error() }}</p> }
-    @if (!notice() || notice()?.smsNoticeReady) {
-      <ui-button type="submit" [disabled]="!notice()?.smsNoticeReady" [loading]="loading()">{{ challenge() ? label.CreatePatient : 'Enviar código por SMS' }}</ui-button>
+    @if (!notice() || notice()?.emailReady || notice()?.smsNoticeReady) {
+      <ui-button type="submit" [disabled]="!notice()" [loading]="loading()">{{ challenge() ? label.CreatePatient : useSms ? label.SendSms : label.SendEmail }}</ui-button>
     }
     @if (!fromRequest() && !challenge()) {
       <a class="auth-link text-center" [routerLink]="paths.Reservar">{{ label.GuestNoSms }}</a>
@@ -70,7 +86,7 @@
   </form>
   <aside class="auth-aside">
     <h2>Acceso a tu historia clínica</h2>
-    <p>El SMS confirma tu celular. Para ver tu historia y tus turnos anteriores, generá un código en <strong>Historia clínica</strong> cuando ingreses.</p>
+    <p>El código confirma el acceso a tu {{ useSms ? 'celular' : 'correo' }}. Para ver tu historia y tus turnos anteriores, generá un código en <strong>Historia clínica</strong> cuando ingreses.</p>
     <p>Mostralo junto con tu documento en recepción o al profesional para verificar tu identidad.</p>
   </aside>
 </ui-auth-frame>

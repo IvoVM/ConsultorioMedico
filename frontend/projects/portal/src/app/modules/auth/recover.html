@@ -1,0 +1,38 @@
+<ui-auth-frame [clinic]="clinicName()" [home]="route.Ingreso">
+  <form class="auth-form" (input)="error.set('')" (ngSubmit)="challenge() ? reset() : send()">
+    <header>
+      <h1>{{ label.Recover }}</h1>
+      <p role="status">{{ done() ? label.RecoveryDone : challenge() ? label.RecoveryHint : 'Ingresá el correo con el que verificaste tu cuenta de paciente.' }}</p>
+    </header>
+    @if (!done()) {
+      <ui-field [label]="label.Email">
+        <input type="email" name="email" required autocomplete="email" maxlength="254" [(ngModel)]="email" [readonly]="busy() || !!challenge()" />
+      </ui-field>
+      @if (challenge(); as sent) {
+        @if (sent.simulated) { <p>Demo sin envío real. Buscá el código en la consola de la API.</p> }
+        <ui-field label="Código de 6 dígitos">
+          <input name="code" class="auth-code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required [(ngModel)]="code" />
+        </ui-field>
+        <div class="auth-code-actions">
+          <a class="auth-link" [routerLink]="route.Ingreso">Volver al ingreso</a>
+          <button type="button" class="auth-link" [disabled]="busy() || remaining()" (click)="send()">
+            @if (remaining()) { Reenviar en {{ remaining() }} s } @else { Reenviar código }
+          </button>
+        </div>
+        <ui-field label="Nueva contraseña">
+          <ui-password><input type="password" name="password" required autocomplete="new-password" [(ngModel)]="password" /></ui-password>
+        </ui-field>
+        <ui-field label="Confirmar contraseña">
+          <ui-password><input type="password" name="confirm" required autocomplete="new-password" [(ngModel)]="confirm" /></ui-password>
+        </ui-field>
+        <ui-password-rules [password]="password" [confirm]="confirm" />
+      }
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+      <ui-button type="submit" [loading]="busy()">{{ challenge() ? 'Guardar contraseña' : label.SendEmail }}</ui-button>
+    }
+    @if (done() || !challenge()) {
+      <a class="auth-link text-center" [routerLink]="route.Ingreso">{{ label.SignIn }}</a>
+    }
+  </form>
+  <aside class="auth-aside"><h2>Ayuda para ingresar</h2><p>{{ label.RecoveryHelp }}</p></aside>
+</ui-auth-frame>

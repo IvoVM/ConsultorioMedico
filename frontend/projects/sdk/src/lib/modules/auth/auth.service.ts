@@ -2,13 +2,17 @@
 import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/api-client';
 import type { AcceptPrivacyCommand } from './models/accept-privacy-command';
+import type { AddEmailCommand } from './models/add-email-command';
 import type { ChangePasswordCommand } from './models/change-password-command';
 import type { CloseAccountCommand } from './models/close-account-command';
+import type { ConfirmEmailCommand } from './models/confirm-email-command';
 import type { LoginCommand } from './models/login-command';
 import type { PatientProfileDto } from './models/patient-profile-dto';
 import type { PrivacyCenterDto } from './models/privacy-center-dto';
+import type { RecoverPasswordCommand } from './models/recover-password-command';
 import type { RegisterPatientCommand } from './models/register-patient-command';
 import type { RegistrationCodeDto } from './models/registration-code-dto';
+import type { RequestRecoveryCommand } from './models/request-recovery-command';
 import type { SendRegistrationCodeCommand } from './models/send-registration-code-command';
 import type { TokenDto } from './models/token-dto';
 import type { UpdatePatientProfileCommand } from './models/update-patient-profile-command';
@@ -45,6 +49,22 @@ export class AuthService extends ApiClient {
 
   updateProfile(body: UpdatePatientProfileCommand) {
     return this.http.put<PatientProfileDto>(`${this.base}/api/cuenta/perfil`, body);
+  }
+
+  addEmail(body: AddEmailCommand) {
+    return this.http.post<RegistrationCodeDto>(`${this.base}/api/cuenta/correo/codigo`, body);
+  }
+
+  confirmEmail(body: ConfirmEmailCommand) {
+    return this.http.post<void>(`${this.base}/api/cuenta/correo`, body);
+  }
+
+  requestRecovery(body: RequestRecoveryCommand) {
+    return this.http.post<RegistrationCodeDto>(`${this.base}/api/acceso/recuperacion/codigo`, body);
+  }
+
+  recoverPassword(body: RecoverPasswordCommand) {
+    return this.http.post<void>(`${this.base}/api/acceso/recuperacion`, body);
   }
 
   sendRegistrationCode(body: SendRegistrationCodeCommand) {

@@ -2,6 +2,9 @@
 import type { PrivacySectionDto } from './privacy-section-dto';
 
 export interface PrivacyNoticeDto {
+  emailReady: boolean;
+  whatsAppReady: boolean;
+  whatsAppConsentText: string;
   smsNoticeReady: boolean;
   phoneSummary: string;
   smsConsentText: string;

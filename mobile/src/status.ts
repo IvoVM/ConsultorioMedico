@@ -1,3 +1,8 @@
+export enum VerificationChannel {
+  Email = 'Email',
+  Sms = 'Sms',
+}
+
 export enum SmsConsentSource {
   Web = 'Web',
   Mobile = 'Mobile',
@@ -7,8 +12,18 @@ export enum AuthLabel {
   SignIn = 'Iniciar sesión',
   CreatePatient = 'Crear cuenta de paciente',
   Guest = 'Reservar turno sin cuenta',
-  GuestNoSms = 'Pedir turno sin cuenta ni SMS',
-  SmsUnavailable = 'El registro por SMS no está disponible. Podés pedir turno sin cuenta o comunicarte con recepción.',
+  GuestNoSms = 'Pedir turno sin cuenta ni código',
+  Email = 'Correo electrónico',
+  SendEmail = 'Enviar código por correo',
+  SendSms = 'Enviar código por SMS',
+  Recover = 'Recuperar contraseña',
+  RecoveryHint = 'Si el correo está verificado en una cuenta de paciente, recibirás un código válido por 10 minutos.',
+  RecoveryDone = 'Contraseña actualizada. Ingresá con tu documento y tu nueva contraseña.',
+  AddEmail = 'Agregar correo de recuperación',
+  ConfirmEmail = 'Verificar correo',
+  RecoveryHelp = 'Si no verificaste un correo, acercate al consultorio con tu documento. Si sos parte del equipo, contactá a administración.',
+  SmsOnly = 'Después podés verificar tu correo en Mi perfil para recuperar tu contraseña.',
+  RegistrationUnavailable = 'El registro en línea no está disponible. Podés pedir turno sin cuenta o comunicarte con recepción.',
   SmsConsentRequired = 'Autorizá el envío de este código por SMS para seguir.',
 }
 

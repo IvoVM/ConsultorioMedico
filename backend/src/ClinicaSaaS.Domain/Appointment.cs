@@ -12,6 +12,10 @@ public class Appointment : Auditable
     public DateTimeOffset Start { get; set; }
     public DateTimeOffset End { get; set; }
     public AppointmentStatus Status { get; set; } = AppointmentStatus.Booked;
+    public DateTimeOffset? WhatsAppConfirmedStart { get; set; }
+    public DateTimeOffset? WhatsAppRemindedStart { get; set; }
+    public DateTimeOffset? WhatsAppRetryAt { get; set; }
+    public int WhatsAppAttempts { get; set; }
     public string? VisitReason { get; set; }
     public Guid? InsurerId { get; set; }
     public string? MemberNumber { get; set; }

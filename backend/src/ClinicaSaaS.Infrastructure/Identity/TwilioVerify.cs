@@ -51,7 +51,7 @@ internal sealed class TwilioVerify(HttpClient http, IConfiguration config) : ISm
             using var response = await http.SendAsync(request, ct);
             if (operation == "VerificationCheck" && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
                 return null;
-            if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new SmsLimitException();
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new CodeLimitException();
             if (!response.IsSuccessStatusCode) throw new SmsUnavailableException();
             return await response.Content.ReadFromJsonAsync<Verification>(ct);
         }

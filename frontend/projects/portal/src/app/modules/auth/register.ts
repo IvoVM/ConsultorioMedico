@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, SmsConsentSource, clinicaSession, errorMessage } from 'sdk';
+import { AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, VerificationChannel, SmsConsentSource, clinicaSession, errorMessage } from 'sdk';
 import { AuthLabel, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules, formatPhone, passwordIssue } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readClinicName } from './clinic-name';
@@ -22,6 +22,15 @@ export class RegisterPage {
   firstName = '';
   lastName = '';
   phone = '';
+  email = '';
+  useSms = false;
+
+  private get verification() {
+    return {
+      channel: this.useSms ? VerificationChannel.Sms : VerificationChannel.Email,
+      email: this.useSms ? undefined : this.email.trim(),
+    };
+  }
   readonly paths = AppRoute;
   readonly fromRequest = signal(false);
   password = '';
@@ -42,8 +51,11 @@ export class RegisterPage {
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
     void readClinicName(this.clinic).then((name) => this.clinicName.set(name));
     this.clinic.privacyNotice().subscribe({
-      next: (notice) => this.notice.set(notice),
-      error: () => this.error.set(AuthLabel.SmsUnavailable),
+      next: (notice) => {
+        this.useSms = !notice.emailReady && notice.smsNoticeReady;
+        this.notice.set(notice);
+      },
+      error: () => this.error.set(AuthLabel.RegistrationUnavailable),
     });
     const draft = this.router.currentNavigation()?.extras.info as AuthDraft | undefined;
     this.documentNumber = draft?.documentNumber ?? '';
@@ -89,15 +101,15 @@ export class RegisterPage {
     if (!phone) return this.error.set('Ingresá un celular válido con código de área.');
     if (!notice || !this.accepted()) return this.error.set('Leé y aceptá el aviso de privacidad para continuar.');
 
-    if (!notice.smsNoticeReady) return this.error.set(AuthLabel.SmsUnavailable);
+    if (this.useSms ? !notice.smsNoticeReady : !notice.emailReady) return this.error.set(AuthLabel.RegistrationUnavailable);
     const smsAccepted = this.smsAccepted();
-    if (!smsAccepted) return this.error.set(AuthLabel.SmsConsentRequired);
+    if (this.useSms && !smsAccepted) return this.error.set(AuthLabel.SmsConsentRequired);
     this.smsAccepted.set(false);
     this.phone = phone;
     this.loading.set(true);
     try {
       const challenge = await firstValueFrom(this.auth.sendRegistrationCode({
-        documentNumber: this.documentNumber, phone, privacyVersion: notice.version,
+        ...this.verification, documentNumber: this.documentNumber, phone, privacyVersion: notice.version,
         smsAccepted, source: SmsConsentSource.Web, smsNoticeId: notice.smsNoticeId,
       }));
       this.code = '';
@@ -113,9 +125,9 @@ export class RegisterPage {
   }
 
   async register() {
-    const sms = this.challenge();
+    const challenge = this.challenge();
     const version = this.notice()?.version;
-    if (this.loading() || !sms || !version || !this.accepted()) return;
+    if (this.loading() || !challenge || !version || !this.accepted()) return;
     this.error.set('');
     if (!/^[0-9]{6}$/.test(this.code)) return this.error.set('Ingresá los seis dígitos del código.');
     const issue = passwordIssue(this.password);
@@ -124,13 +136,13 @@ export class RegisterPage {
     this.loading.set(true);
     try {
       const token = await firstValueFrom(this.auth.registerPatient({
-        password: this.password,
+        ...this.verification, password: this.password,
         firstName: this.firstName.trim(),
         lastName: this.lastName.trim(),
         documentNumber: this.documentNumber,
         phone: this.phone,
         privacyVersion: version,
-        challengeId: sms.challengeId,
+        challengeId: challenge.challengeId,
         code: this.code,
       }));
       clinicaSession.set(token.token, token.role, token.name);

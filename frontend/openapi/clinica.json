@@ -83,6 +83,34 @@
         "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatientProfileDto" } } } } }
       }
     },
+    "/api/cuenta/correo/codigo": {
+      "post": {
+        "operationId": "addEmail",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddEmailCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationCodeDto" } } } } }
+      }
+    },
+    "/api/cuenta/correo": {
+      "post": {
+        "operationId": "confirmEmail",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ConfirmEmailCommand" } } } },
+        "responses": { "204": { "description": "Correo verificado" } }
+      }
+    },
+    "/api/acceso/recuperacion/codigo": {
+      "post": {
+        "operationId": "requestRecovery",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestRecoveryCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationCodeDto" } } } } }
+      }
+    },
+    "/api/acceso/recuperacion": {
+      "post": {
+        "operationId": "recoverPassword",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecoverPasswordCommand" } } } },
+        "responses": { "204": { "description": "Contraseña actualizada" } }
+      }
+    },
     "/api/acceso/registro/codigo": {
       "post": {
         "operationId": "sendRegistrationCode",
@@ -678,7 +706,7 @@
       "DayOfWeek": { "type": "string", "enum": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] },
       "ClinicDto": { "type": "object", "required": ["slug", "name", "billingEnabled", "fiscalEnabled"], "properties": { "slug": { "type": "string" }, "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" } } },
       "ClinicSettingsDto": { "type": "object", "required": ["name", "billingEnabled", "autoInvoice", "fiscalEnabled"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true }, "fiscalAvailable": { "type": "boolean" } } },
-      "PrivacyNoticeDto": { "type": "object", "required": ["version", "clinic", "sections", "phoneSummary", "smsConsentText", "smsNoticeId", "smsNoticeReady"], "properties": { "smsNoticeReady": { "type": "boolean" }, "phoneSummary": { "type": "string" }, "smsConsentText": { "type": "string" }, "smsNoticeId": { "type": "string" }, "version": { "type": "string" }, "clinic": { "type": "string" }, "sections": { "type": "array", "items": { "$ref": "#/components/schemas/PrivacySectionDto" } } } },
+      "PrivacyNoticeDto": { "type": "object", "required": ["version", "clinic", "sections", "phoneSummary", "smsConsentText", "smsNoticeId", "smsNoticeReady", "emailReady", "whatsAppReady", "whatsAppConsentText"], "properties": { "emailReady": { "type": "boolean" }, "whatsAppReady": { "type": "boolean" }, "whatsAppConsentText": { "type": "string" }, "smsNoticeReady": { "type": "boolean" }, "phoneSummary": { "type": "string" }, "smsConsentText": { "type": "string" }, "smsNoticeId": { "type": "string" }, "version": { "type": "string" }, "clinic": { "type": "string" }, "sections": { "type": "array", "items": { "$ref": "#/components/schemas/PrivacySectionDto" } } } },
       "ConsentKind": { "type": "string", "enum": ["PrivacyNotice", "EmergencyContact"] },
       "ConsentChannel": { "type": "string", "enum": ["OnlineRequest", "SignUp", "FrontDesk", "Account"] },
       "ConsentDto": { "type": "object", "required": ["kind", "channel", "noticeVersion", "at"], "properties": { "kind": { "$ref": "#/components/schemas/ConsentKind" }, "channel": { "$ref": "#/components/schemas/ConsentChannel" }, "noticeVersion": { "type": "string" }, "at": { "type": "string" } } },
@@ -690,13 +718,18 @@
       "LoginCommand": { "type": "object", "required": ["documentNumber", "password"], "properties": { "documentNumber": { "type": "string" }, "password": { "type": "string" }, "account": { "allOf": [{ "$ref": "#/components/schemas/LoginAccount" }], "nullable": true } } },
       "LoginAccount": { "type": "string", "enum": ["Staff", "Patient"] },
       "ChangePasswordCommand": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string" } } },
-      "PatientProfileDto": { "type": "object", "required": ["firstName", "lastName", "documentNumber", "phone"], "properties": { "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
-      "UpdatePatientProfileCommand": { "type": "object", "required": ["firstName", "lastName", "phone"], "properties": { "firstName": { "type": "string" }, "lastName": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
+      "PatientProfileDto": { "type": "object", "required": ["firstName", "lastName", "documentNumber", "phone"], "properties": { "whatsAppAccepted": { "type": "boolean" }, "verifiedEmail": { "type": "string", "nullable": true }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
+      "UpdatePatientProfileCommand": { "type": "object", "required": ["firstName", "lastName", "phone"], "properties": { "whatsAppAccepted": { "type": "boolean" }, "privacyVersion": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
       "TokenDto": { "type": "object", "required": ["token", "email", "name", "role", "mustChangePassword"], "properties": { "token": { "type": "string" }, "email": { "type": "string" }, "name": { "type": "string" }, "role": { "type": "string" }, "tenantSlug": { "type": "string", "nullable": true }, "mustChangePassword": { "type": "boolean" } } },
+      "VerificationChannel": { "type": "string", "enum": ["Email", "Sms"] },
+      "AddEmailCommand": { "type": "object", "required": ["email", "password", "privacyVersion"], "properties": { "email": { "type": "string" }, "password": { "type": "string" }, "privacyVersion": { "type": "string" } } },
+      "ConfirmEmailCommand": { "type": "object", "required": ["email", "code", "challengeId", "privacyVersion"], "properties": { "email": { "type": "string" }, "code": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "privacyVersion": { "type": "string" } } },
+      "RequestRecoveryCommand": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string" } } },
+      "RecoverPasswordCommand": { "type": "object", "required": ["email", "challengeId", "code", "password"], "properties": { "email": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "code": { "type": "string" }, "password": { "type": "string" } } },
       "SmsConsentSource": { "type": "string", "enum": ["Web", "Mobile"] },
-      "SendRegistrationCodeCommand": { "type": "object", "required": ["documentNumber", "phone", "privacyVersion", "smsAccepted", "source", "smsNoticeId"], "properties": { "smsAccepted": { "type": "boolean" }, "source": { "$ref": "#/components/schemas/SmsConsentSource" }, "smsNoticeId": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "privacyVersion": { "type": "string" } } },
+      "SendRegistrationCodeCommand": { "type": "object", "required": ["channel", "documentNumber", "phone", "privacyVersion", "smsAccepted", "source", "smsNoticeId"], "properties": { "channel": { "$ref": "#/components/schemas/VerificationChannel" }, "email": { "type": "string" }, "smsAccepted": { "type": "boolean" }, "source": { "$ref": "#/components/schemas/SmsConsentSource" }, "smsNoticeId": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "privacyVersion": { "type": "string" } } },
       "RegistrationCodeDto": { "type": "object", "required": ["challengeId", "resendAfterSeconds", "simulated"], "properties": { "challengeId": { "type": "string", "format": "uuid" }, "resendAfterSeconds": { "type": "integer" }, "simulated": { "type": "boolean" } } },
-      "RegisterPatientCommand": { "type": "object", "required": ["password", "firstName", "lastName", "documentNumber", "phone", "challengeId", "code", "privacyVersion"], "properties": { "password": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "code": { "type": "string" }, "privacyVersion": { "type": "string" } } },
+      "RegisterPatientCommand": { "type": "object", "required": ["channel", "password", "firstName", "lastName", "documentNumber", "phone", "challengeId", "code", "privacyVersion"], "properties": { "channel": { "$ref": "#/components/schemas/VerificationChannel" }, "email": { "type": "string" }, "password": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "code": { "type": "string" }, "privacyVersion": { "type": "string" } } },
       "LocationDto": { "type": "object", "required": ["id", "name", "address", "isActive"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "address": { "type": "string" }, "isActive": { "type": "boolean" } } },
       "SaveLocationCommand": { "type": "object", "required": ["name", "address"], "properties": { "name": { "type": "string" }, "address": { "type": "string" } } },
       "MedicalServiceDto": { "type": "object", "required": ["id", "locationId", "name"], "properties": { "id": { "type": "string" }, "locationId": { "type": "string" }, "name": { "type": "string" } } },

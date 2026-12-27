@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ClinicService, PrivacyNoticeDto, AuthService, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
-import { ToastService, UiAvatar, UiIcon, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
+import { ClinicService, PrivacyNoticeDto, AuthService, RegistrationCodeDto, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
+import { AuthLabel, ToastService, UiAvatar, UiIcon, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
 import { OwnProfile } from './own-profile';
 import { firstValueFrom } from 'rxjs';
 
@@ -24,6 +24,14 @@ export class ProfilePage {
   lastName = '';
   documentNumber = '';
   phone = '';
+  verifiedEmail = '';
+  readonly label = AuthLabel;
+  email = '';
+  currentPassword = '';
+  code = '';
+  readonly emailChallenge = signal<RegistrationCodeDto | null>(null);
+  readonly emailError = signal('');
+  readonly whatsApp = signal(false);
 
   readonly notice = signal<PrivacyNoticeDto | null>(null);
 
@@ -79,6 +87,8 @@ export class ProfilePage {
         firstName: this.firstName.trim(),
         lastName: this.lastName.trim(),
         phone: phone ?? '',
+        whatsAppAccepted: this.patient && this.notice()?.whatsAppReady ? this.whatsApp() : undefined,
+        privacyVersion: this.notice()?.version,
         photo: this.photo() === this.profile.photo() ? undefined : this.photo() ?? '',
       }));
       this.profile.photo.set(profile.photo ?? null);
@@ -87,6 +97,32 @@ export class ProfilePage {
       this.toasts.success('Perfil actualizado', 'Guardamos tus datos.');
     } catch (reason) {
       this.error.set(errorMessage(reason));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async verifyEmail() {
+    const privacyVersion = this.notice()?.version;
+    if (!privacyVersion || this.saving()) return;
+    const email = this.email.trim();
+    const challengeId = this.emailChallenge()?.challengeId;
+    this.saving.set(true);
+    this.emailError.set('');
+    try {
+      if (challengeId) {
+        await firstValueFrom(this.auth.confirmEmail({ email, challengeId, code: this.code, privacyVersion }));
+        this.verifiedEmail = email.toLowerCase();
+        this.code = '';
+        this.emailChallenge.set(null);
+        this.toasts.success('Correo verificado', 'Ya podés usarlo para recuperar tu contraseña.');
+      } else {
+        const password = this.currentPassword;
+        this.currentPassword = '';
+        this.emailChallenge.set(await firstValueFrom(this.auth.addEmail({ email, password, privacyVersion })));
+      }
+    } catch (error) {
+      this.emailError.set(errorMessage(error));
     } finally {
       this.saving.set(false);
     }
@@ -110,6 +146,8 @@ export class ProfilePage {
     this.firstName = profile.firstName;
     this.lastName = profile.lastName;
     this.documentNumber = profile.documentNumber;
+    this.verifiedEmail = profile.verifiedEmail ?? '';
+    this.whatsApp.set(profile.whatsAppAccepted ?? false);
     this.phone = formatPhone(profile.phone) ?? profile.phone;
   }
 }

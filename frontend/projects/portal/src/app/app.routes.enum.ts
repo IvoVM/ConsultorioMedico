@@ -1,5 +1,6 @@
 export enum AppRoute {
   Ingreso = '/ingreso',
+  Recuperar = '/recuperar',
   Registro = '/registro',
   Clave = '/clave',
   Paciente = '/paciente',

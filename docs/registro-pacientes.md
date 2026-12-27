@@ -1,8 +1,38 @@
-# Alta de pacientes por SMS
+# Registro, recuperación de contraseña y avisos de turnos
 
 La web y la app ofrecen iniciar sesión, crear una cuenta de paciente o pedir turno sin cuenta. Las altas de personal y las cuentas que entrega administración conservan su circuito de clave temporal.
 
-## Privacidad del teléfono en Argentina
+El correo es el medio predeterminado. El teléfono sigue siendo necesario para coordinar turnos. Verificar el correo no verifica el teléfono ni da acceso a una historia clínica. La vinculación presencial sigue vigente. El inicio de sesión conserva el documento y la contraseña.
+
+## Configuración por consultorio
+
+Cada instalación tiene su propia API y base de datos. Guardá las credenciales en el gestor de secretos del servidor y reiniciá la API al cambiar las variables. Los dos servicios opcionales vienen apagados. Habilitalos solo para las clínicas que contraten el servicio correspondiente. El sistema no da de alta planes ni cobra el consumo del proveedor.
+
+| Canal | Configuración de producción |
+| --- | --- |
+| Correo | `Smtp__Host`, `Smtp__Port` (587 por defecto), `Smtp__From`, `Smtp__Username`, `Smtp__Password`. Usá un servidor con STARTTLS y autenticación por usuario y contraseña. |
+| SMS | `Communications__SmsEnabled=true` y las credenciales de Verify indicadas más abajo. |
+| WhatsApp | `Communications__WhatsAppEnabled=true`, `WhatsApp__AccountSid`, `WhatsApp__ApiKeySid`, `WhatsApp__ApiKeySecret`, `WhatsApp__From` (remitente habilitado con prefijo internacional, sin el prefijo de canal), `WhatsApp__ConfirmationSid` y `WhatsApp__ReminderSid` (plantillas aprobadas). |
+
+Completá también la información de privacidad de cada canal. Verificá `emailReady`, `smsNoticeReady` y `whatsAppReady` en `GET /api/clinica/privacidad`. Estos indicadores comprueban la configuración local. Probá la entrega con destinatarios autorizados antes de abrir el servicio. Sin correo ni SMS queda cerrado el registro público. Si solo se habilita SMS, el alta requiere consentimiento explícito para cada envío.
+
+### Correo y recuperación
+
+El registro solicita un código de seis dígitos válido durante diez minutos. Las cuentas anteriores y las creadas por SMS pueden agregar un correo desde **Mi perfil** con la contraseña actual y el código enviado a la dirección elegida. Cada correo verificado pertenece a una sola cuenta de paciente por consultorio. Se conserva separado del identificador interno de Identity.
+
+En **Iniciar sesión → ¿Olvidaste tu contraseña? → Recuperar por correo electrónico**, el paciente pide otro código y elige una nueva contraseña. La API devuelve el mismo mensaje para cualquier dirección válida. El envío se procesa en segundo plano solo para pacientes con correo verificado. Al cambiar la contraseña se revocan las sesiones. Sin acceso al correo, se mantiene la recuperación presencial. El personal sigue gestionando el acceso con administración.
+
+Los códigos están vinculados al trámite y a la solicitud. Se guardan como HMAC, con un máximo de cinco intentos y tres envíos cada diez minutos por dirección y finalidad, separados por al menos un minuto. Los pedidos de recuperación pendientes de envío están en memoria. Si se reinicia la API antes de procesarlos, hay que volver a pedir el código.
+
+### WhatsApp
+
+En **Mi perfil**, el paciente puede autorizar o retirar los avisos y guardar el cambio. La autorización corresponde al número indicado. Solo se procesan turnos futuros de fichas vinculadas a la cuenta, en estado reservado o reprogramado. Una solicitud pendiente o una reserva sin cuenta vinculada queda fuera. El permiso de SMS es independiente.
+
+La API revisa los turnos cada minuto. Envía la confirmación de la reserva o del nuevo horario y un recordatorio al entrar en las 24 horas previas. Si faltan menos de 24 horas al confirmar, envía un único mensaje. Un fallo de envío se reintenta a los cinco minutos, hasta tres intentos. Si la respuesta del proveedor se pierde, puede haber un duplicado. La aceptación del proveedor no acredita entrega ni asistencia.
+
+Configurá dos [plantillas de Twilio para WhatsApp](https://www.twilio.com/docs/content/send-templates-created-with-the-content-template-builder) con variables posicionales `{{1}}` para la fecha y `{{2}}` para la hora local del consultorio. Usá textos discretos, por ejemplo «Tu reserva está confirmada para el {{1}} a las {{2}}». Evitá nombres, documentos, especialidad, diagnósticos o motivos de consulta. El costo depende de la cuenta del proveedor.
+
+## Privacidad en Argentina
 
 El celular es un requisito del consultorio para el alta en línea con verificación por SMS. La reserva sin cuenta pide un teléfono de contacto y funciona sin código. Recepción mantiene la atención presencial. Antes de pedir los datos, ofrecé el aviso completo y explicá qué ocurre si falta el teléfono o hay un error. La [Ley 25.326, arts. 4 a 6](https://www.argentina.gob.ar/normativa/nacional/ley-25326-64790/actualizacion) exige que los datos sean pertinentes, que se informe de antemano y que exista una base válida para el tratamiento. Documentá la necesidad de cada dato en cada trámite.
 
@@ -12,9 +42,11 @@ Antes de usar datos reales, configurá los siguientes valores en el servidor de 
 | --- | --- |
 | `Privacy__ControllerName` | Nombre completo o razón social de quien es responsable de la base de pacientes |
 | `Privacy__ControllerAddress` | Domicilio real del responsable, con localidad, provincia y país |
+| `Privacy__EmailProcessingCountries` | Países de tratamiento del servicio de correo |
+| `Privacy__WhatsAppProcessingCountries` | Países de tratamiento de Twilio y WhatsApp |
 | `Privacy__SmsProcessingCountries` | Países de tratamiento confirmados para el servicio de SMS, incluyendo subencargados |
 
-Sin cualquiera de los tres, la API rechaza el envío real antes de contactar al proveedor. La reserva sin cuenta y otros formularios siguen disponibles, por lo que debés completar la identidad y el domicilio antes de abrirlos al público. En **Administración → Configuración → General → Privacidad** ingresá el contacto público para ejercer derechos. Si está vacío se indica recepción. Verificá el texto que devuelve `GET /api/clinica/privacidad` y conservá una copia fechada de cada aviso publicado, también al cambiar los datos del responsable.
+Para cada canal real, la API exige responsable, domicilio y países de tratamiento. La reserva sin cuenta y otros formularios siguen disponibles, por lo que debés completar la identidad y el domicilio antes de abrirlos al público. En **Administración → Configuración → General → Privacidad** ingresá el contacto público para ejercer derechos. Si está vacío se indica recepción. Verificá el texto que devuelve `GET /api/clinica/privacidad` y conservá una copia fechada de cada aviso publicado, también al cambiar los datos del responsable.
 
 ### Antes de habilitar el servicio
 
@@ -23,7 +55,7 @@ Sin cualquiera de los tres, la API rechaza el envío real antes de contactar al 
 - Usá un nombre de servicio reconocible y discreto. Revisá el mensaje real en español con un número autorizado. Evitá especialidad, diagnóstico, turno, documento y cualquier dato que revele información clínica. Respetá la [confidencialidad del paciente](https://www.argentina.gob.ar/normativa/nacional/160432/actualizacion). Usá HTTPS y excluí cuerpos de solicitudes, códigos y teléfonos de los registros del servidor, proxy y monitoreo.
 - El permiso para el código se agota con ese envío. No habilita recordatorios automáticos, campañas ni publicidad. Cualquier uso promocional necesita un análisis separado de la [Ley 26.951 sobre el Registro Nacional No Llame](https://www.argentina.gob.ar/normativa/nacional/ley-26951-233066/texto) y del artículo 27 de la Ley 25.326.
 
-## Configuración de la API
+## SMS opcional con Twilio Verify
 
 Usá un servicio [Twilio Verify](https://www.twilio.com/docs/verify/api/verification) dedicado al registro de este consultorio. Habilitá SMS para Argentina y configurá códigos de seis dígitos con una validez de diez minutos. Revisá los límites de gasto y la protección contra fraude antes de habilitar los envíos.
 
@@ -35,13 +67,13 @@ Guardá estas variables en el gestor de secretos del servidor. No las incluyas e
 | `Twilio__ApiKeySid` | Identificador de la clave de API que empieza con `SK` |
 | `Twilio__ApiKeySecret` | Secreto de esa clave |
 
-La [autenticación de Twilio](https://www.twilio.com/docs/usage/requests-to-twilio) se realiza en el servidor. En producción, si falta la configuración, el alta pública queda bloqueada. El ingreso de usuarios existentes y la reserva sin cuenta siguen disponibles.
+La [autenticación de Twilio](https://www.twilio.com/docs/usage/requests-to-twilio) se realiza en el servidor. Si falta la configuración de Verify, el registro por correo sigue disponible cuando esté configurado. El ingreso de usuarios existentes y la reserva sin cuenta siguen disponibles.
 
 ## Prueba local
 
-Con `ASPNETCORE_ENVIRONMENT=Development`, `Clinic__Slug=demo` y sin la sección `Twilio`, la API simula el envío. Usá datos ficticios. Buscá la línea `[DEMO SMS]` en la consola de la API e ingresá los seis dígitos en la segunda pantalla. Si hay configuración de Twilio, incluso en desarrollo, puede haber envíos reales con costo.
+Usá `ASPNETCORE_ENVIRONMENT=Development`, `Clinic__Slug=demo`, una base de datos aislada y datos ficticios. Sin las secciones `Smtp`, `Twilio` ni `WhatsApp`, la API simula los canales habilitados. Buscá `[DEMO EMAIL]` o `[DEMO SMS]` en la consola para ingresar el código. Para probar los extras activá los indicadores del canal correspondiente. Los avisos simulados aparecen como `[DEMO WHATSAPP]`. Configurar credenciales reales puede generar costos incluso en desarrollo. No reutilices una base de prueba en producción.
 
-## Funcionamiento
+## Funcionamiento del SMS
 
 1. El paciente acepta la versión vigente del aviso y autoriza por separado cada SMS, también al reenviar. Cambiar el número borra esa autorización en pantalla. La API normaliza el documento y el celular. Solo el número se envía a Twilio como dato del paciente.
 2. La API permite un envío por minuto y hasta tres por número en una ventana de diez minutos. Admite cinco intentos por solicitud. Por IP y por instancia admite cinco pedidos de envío y quince intentos de registro cada diez minutos. En instalaciones con proxy, verificá qué dirección recibe la API.
@@ -49,7 +81,7 @@ Con `ASPNETCORE_ENVIRONMENT=Development`, `Clinic__Slug=demo` y sin la sección 
 4. La cuenta se crea tras la [aprobación del código](https://www.twilio.com/docs/verify/api/verification-check). Un código aprobado no puede usarse para dos altas. Si el alta falla después de la aprobación, hace falta pedir otro código.
 5. Para consultar los antecedentes sigue siendo necesaria la vinculación presencial con documento y el código generado en Historia clínica.
 
-Las migraciones `RegistrationSms` y `RecordSmsConsent` se aplican al iniciar la API. Actualizá la web y la app junto con el servidor. Una versión antigua del cliente o una solicitud con un aviso desactualizado no podrá pedir códigos.
+Las migraciones `RegistrationSms`, `RecordSmsConsent` y `PatientCommunications` se aplican al iniciar la API. Actualizá la web y la app junto con el servidor. Una versión antigua del cliente o una solicitud con un aviso desactualizado no podrá pedir códigos.
 
 ## Constancias y conservación
 

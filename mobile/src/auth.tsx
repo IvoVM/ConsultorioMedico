@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { passwordRules } from './account';
+import { AuthLabel } from './status';
 import { api } from './api';
 import { colors, type } from './theme';
 
@@ -78,13 +79,19 @@ export function PasswordRules({ password, confirm }: { password: string; confirm
 }
 
 export function LoginHelp() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.help}>
         <Text style={styles.link}>¿Olvidaste tu contraseña?</Text>
       </Pressable>
-      {open && <Text style={styles.note}>Si sos paciente, acercate al consultorio con tu documento para pedir una clave temporal. Si sos parte del equipo, contactá a administración.</Text>}
+      {open && (
+        <View style={{ gap: 8 }}>
+          <Text accessibilityRole="link" style={styles.link} onPress={() => router.push('/recuperar')}>Recuperar por correo electrónico</Text>
+          <Text style={styles.note}>{AuthLabel.RecoveryHelp}</Text>
+        </View>
+      )}
     </View>
   );
 }

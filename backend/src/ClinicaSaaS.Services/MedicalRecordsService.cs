@@ -231,7 +231,10 @@ public class MedicalRecordsService(
             client.LastName = command.LastName.Trim();
             client.DocumentNumber = document;
             client.BirthDate = command.BirthDate;
-            client.Phone = PhoneRules.Require(command.Phone);
+            var phone = PhoneRules.Require(command.Phone);
+            if (client.UserId is Guid accountId && client.Phone != phone)
+                await users.RevokeWhatsAppAsync(accountId, ct);
+            client.Phone = phone;
 
             var record = await records.GetByClientAsync(patientId, ct);
             if (record is null)

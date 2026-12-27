@@ -15,7 +15,7 @@ public class PrivacyService(
     TimeProvider clock)
 {
     // Change it whenever the text below changes what a person agrees to: older agreements keep the version they read.
-    public const string NoticeVersion = "2026-12-26.1";
+    public const string NoticeVersion = "2026-12-26.2";
     public const int SmsProofDays = 90;
 
     // How long a request that never became an appointment, or a closed waitlist entry, is kept before deletion.
@@ -27,16 +27,22 @@ public class PrivacyService(
         var controller = string.IsNullOrWhiteSpace(phonePrivacy.ControllerName) ? clinic.Name : phonePrivacy.ControllerName;
         var address = !string.IsNullOrWhiteSpace(phonePrivacy.ControllerAddress)
             ? $", con domicilio en {phonePrivacy.ControllerAddress},"
-            : phonePrivacy.Simulated ? " (demo, usá datos ficticios)" : " (domicilio pendiente de configurar)";
+            : phonePrivacy.EmailSimulated ? " (demo, usá datos ficticios)" : " (domicilio pendiente de configurar)";
         var contact = string.IsNullOrWhiteSpace(clinic.PrivacyContact)
             ? "en recepción" : $"a través de {clinic.PrivacyContact}";
         var summary = $"{controller}{address} es responsable de tus datos. Podés consultarlos, corregirlos o pedir su eliminación {contact}.";
         var smsText = $"Uso este celular y autorizo a {controller} a enviarme un único código por SMS mediante Twilio. Sin publicidad.";
-        var processing = phonePrivacy.Simulated
+        var whatsAppText = $"Autorizo a {controller} a enviarme confirmaciones y recordatorios de turnos por WhatsApp a este número. Puedo desactivarlos en Mi perfil.";
+        var mail = phonePrivacy.EmailSimulated ? "En esta demo no se envían correos."
+            : phonePrivacy.EmailReady ? $"El proveedor de correo procesa tu dirección en {phonePrivacy.EmailProcessingCountries}."
+            : "El correo no está disponible en este momento.";
+        var whatsApp = phonePrivacy.WhatsAppSimulated ? "En esta demo se simulan los mensajes."
+            : phonePrivacy.WhatsAppReady ? $"Twilio y WhatsApp reciben el número, la fecha y la hora del turno y pueden procesarlos en {phonePrivacy.WhatsAppProcessingCountries}."
+            : "Los avisos por WhatsApp están desactivados.";
+        var processing = !phonePrivacy.SmsNoticeReady ? "El SMS está desactivado."
+            : phonePrivacy.SmsSimulated
             ? "Estás en una demostración. El código es simulado y tu número no se envía a Twilio."
-            : phonePrivacy.SmsNoticeReady
-                ? $"El número puede procesarse en {phonePrivacy.SmsProcessingCountries}."
-                : "El envío de SMS está deshabilitado hasta completar los datos del responsable y los países de tratamiento.";
+            : $"El número puede procesarse en {phonePrivacy.SmsProcessingCountries}.";
         PrivacySectionDto[] sections =
         [
             new("Responsable y finalidad",
@@ -44,9 +50,13 @@ public class PrivacyService(
             new("Teléfono de contacto",
                 "Administración usa tu teléfono para confirmar, reprogramar o cancelar turnos. También lo usamos para limitar solicitudes pendientes y evitar abusos en el envío de códigos. Si es incorrecto, podés perderte avisos o el código puede llegar a otra persona. No usamos tus datos para publicidad ni los compartimos para ese fin. El contacto de emergencia es opcional y solo puede informarse si esa persona aceptó que la llamemos en una emergencia."),
             new("Qué es obligatorio",
-                "Para crear una cuenta o pedir turno en línea, el consultorio requiere nombre, apellido, documento y teléfono. Sin ellos no podés completar el trámite en línea. Si no indicás obra social, el turno será particular. Para crear la cuenta necesitás además un celular y autorizar el SMS. Si preferís no recibirlo, podés reservar sin cuenta con un teléfono de contacto o consultar en recepción."),
-            new("Código de verificación",
-                $"Al pedir un código, autorizás que Twilio y los operadores de telefonía reciban tu número para entregar ese SMS. {processing} No les enviamos tu documento ni datos clínicos. Cada autorización vale para un solo envío. Tu operador puede aplicar cargos. El código solo confirma acceso al celular. Para consultar tu historia clínica verificamos tu identidad por separado."),
+                "Para crear una cuenta o pedir turno en línea, el consultorio requiere nombre, apellido, documento y teléfono. Sin ellos no podés completar el trámite en línea. Si no indicás obra social, el turno será particular. Para crear la cuenta necesitás verificar tu correo o, si está habilitado, autorizar y verificar un SMS. Si preferís no hacerlo, podés reservar sin cuenta con un teléfono de contacto o consultar en recepción."),
+            new("Correo electrónico",
+                $"Usamos tu dirección para verificar tu cuenta y recuperar tu contraseña con códigos de un solo uso. {mail} No incluimos datos clínicos en el correo. Guardamos el correo verificado hasta que cierres tu cuenta. La verificación no reemplaza el control de identidad presencial."),
+            new("Avisos opcionales de turnos",
+                $"{whatsApp} Si los autorizás, guardamos tu número, la fecha y la versión del aviso mientras estén activos. Podés activar o desactivar estos avisos en Mi perfil. Solo se envían para turnos de tu ficha vinculada."),
+            new("Código por SMS",
+                $"Al pedir un código por SMS, autorizás que Twilio y los operadores de telefonía reciban tu número para entregar ese SMS. {processing} No les enviamos tu documento ni datos clínicos. Cada autorización vale para un solo envío. Tu operador puede aplicar cargos. El código solo confirma acceso al celular. Para consultar tu historia clínica verificamos tu identidad por separado."),
             new("Datos de salud",
                 "La especialidad que pedís y lo que se escribe en tu historia clínica son datos sensibles. Nadie está obligado a darlos, pero sin los datos necesarios podríamos no poder atenderte. El personal autorizado debe respetar la confidencialidad."),
             new("Otros destinatarios",
@@ -61,7 +71,8 @@ public class PrivacyService(
                 "El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. LA AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.")
         ];
         return new(NoticeVersion, clinic.Name, sections, summary, smsText,
-            SmsConsent.NoticeIdFor(NoticeVersion, summary, smsText, sections), phonePrivacy.SmsNoticeReady);
+            SmsConsent.NoticeIdFor(NoticeVersion, summary, smsText, sections), phonePrivacy.SmsNoticeReady,
+            phonePrivacy.EmailReady, phonePrivacy.WhatsAppReady, whatsAppText);
     }
 
     // Deletes online requests that never became an appointment and closed waitlist entries older than the limit.

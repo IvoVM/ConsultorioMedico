@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClinicaSaaS.Infrastructure.Persistence;
 
-public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
+public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings settings, TimeProvider clock) : ITenantUserStore
 {
     public IQueryable<TenantUser> Users => users.Users.AsNoTracking();
 
@@ -46,9 +46,10 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         return Map(user);
     }
 
-    public async Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false)
+    public async Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false, string? verifiedEmail = null)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (verifiedEmail != null) user.VerifiedEmail = verifiedEmail;
         user.PendingDocument = document?.ToUpperInvariant();
         user.PhoneNumber = phone;
         user.PhoneNumberConfirmed = phoneConfirmed && phone is not null;
@@ -57,13 +58,24 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
             throw new ConflictException("No se pudo actualizar la vinculación de la cuenta.");
     }
 
-    public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct)
+    public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role != TenantRole.Patient || user.PendingDocument is not null)
         {
             if (user.PhoneNumber != staffPhone) user.PhoneNumberConfirmed = false;
             user.PhoneNumber = staffPhone;
+        }
+        if (user.Role == TenantRole.Patient)
+        {
+            if (whatsApp == true && (user.WhatsAppPhone != contact || user.WhatsAppNoticeVersion != settings.WhatsAppNoticeVersion))
+            {
+                user.WhatsAppPhone = contact;
+                user.WhatsAppAcceptedAt = clock.GetUtcNow();
+                user.WhatsAppNoticeVersion = settings.WhatsAppNoticeVersion;
+            }
+            else if (whatsApp == false || user.WhatsAppPhone != contact)
+                ClearWhatsApp(user);
         }
         // A client that omits the photo keeps it. An empty value explicitly clears it.
         if (photo is not null)
@@ -75,6 +87,22 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         await SaveNameAsync(user, firstName, lastName);
+    }
+
+    public async Task RevokeWhatsAppAsync(Guid id, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(id.ToString());
+        if (user?.WhatsAppPhone == null) return;
+        ClearWhatsApp(user);
+        if (!(await users.UpdateAsync(user)).Succeeded)
+            throw new ConflictException("La cuenta cambió. Volvé a abrir la ficha.");
+    }
+
+    private static void ClearWhatsApp(TenantUser user)
+    {
+        user.WhatsAppPhone = null;
+        user.WhatsAppAcceptedAt = null;
+        user.WhatsAppNoticeVersion = null;
     }
 
     private async Task SaveNameAsync(TenantUser user, string firstName, string lastName)
@@ -100,9 +128,23 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
             throw new BusinessRuleException(string.Join(' ', nameResult.Errors.Select(IdentityMessage)));
     }
 
-    public async Task SetPasswordAsync(Guid id, string password, CancellationToken ct)
+    public async Task SetVerifiedEmailAsync(Guid id, string email, string? stamp, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (user.VerifiedEmail != null || user.SecurityStamp != stamp || user.PasswordHash == null || user.Role != TenantRole.Patient)
+            throw new ConflictException("La cuenta cambió. Volvé a ingresar.");
+        if (await Users.AnyAsync(u => u.VerifiedEmail == email, ct))
+            throw new ConflictException("Ese correo ya está asociado a otra cuenta.");
+        user.VerifiedEmail = email;
+        if (!(await users.UpdateAsync(user)).Succeeded)
+            throw new ConflictException("No se pudo guardar el correo. Volvé a intentarlo.");
+    }
+
+    public async Task SetPasswordAsync(Guid id, string password, CancellationToken ct, string? expectedStamp = null)
+    {
+        var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
+        if (expectedStamp != null && (user.SecurityStamp != expectedStamp || user.PasswordHash == null))
+            throw new ConflictException("La cuenta cambió. Pedí otro código.");
         foreach (var validator in users.PasswordValidators)
         {
             var valid = await validator.ValidateAsync(users, user, password);
@@ -114,7 +156,8 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         var update = await users.UpdateAsync(user);
         if (!update.Succeeded)
             throw new BusinessRuleException(string.Join(' ', update.Errors.Select(IdentityMessage)));
-        await users.UpdateSecurityStampAsync(user);
+        if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
+            throw new ConflictException("La cuenta cambió. Volvé a ingresar.");
     }
 
     // Keep the former principal and its audit trail separate from a replacement login.
@@ -125,6 +168,8 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
             throw new ConflictException("Esta cuenta no se puede recuperar.");
         user.Email = user.UserName = $"suspendida.{id:N}@pacientes.local";
         user.PendingDocument = null;
+        user.VerifiedEmail = null;
+        ClearWhatsApp(user);
         user.PasswordHash = null;
         user.LockoutEnabled = true;
         user.LockoutEnd = DateTimeOffset.MaxValue;
@@ -146,6 +191,8 @@ public class TenantUserStore(UserManager<TenantUser> users) : ITenantUserStore
         user.PhoneNumber = null;
         user.PhoneNumberConfirmed = false;
         user.ProfilePhoto = null;
+        user.VerifiedEmail = null;
+        ClearWhatsApp(user);
         user.PasswordHash = null;
         user.LockoutEnabled = true;
         user.LockoutEnd = DateTimeOffset.MaxValue;

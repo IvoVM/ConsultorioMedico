@@ -38,6 +38,20 @@ public interface IRefreshSessionStore
     Task RevokeUserAsync(Guid userId, CancellationToken ct);
 }
 
+public enum EmailPurpose { Register, Recovery, AddEmail }
+
+public interface IEmailCodes
+{
+    Task<RegistrationCodeDto> SendAsync(string email, string binding, EmailPurpose purpose, Guid id, CancellationToken ct);
+    Task VerifyAsync(string email, string binding, EmailPurpose purpose, Guid id, string code, CancellationToken ct);
+    Task PurgeAsync(CancellationToken ct);
+}
+
+public interface IRecoveryQueue
+{
+    void Enqueue(string email, Guid id);
+}
+
 public interface IRegistrationSms
 {
     Task PurgeExpiredAsync(CancellationToken ct);
@@ -52,11 +66,13 @@ public interface ITenantUserStore
     Task<TenantAccount?> FindByIdAsync(Guid id, CancellationToken ct);
     Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);
     Task<TenantAccount> CreateAsync(string email, string password, string firstName, string lastName, TenantRole role, bool mustChangePassword, CancellationToken ct);
-    Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false);
-    Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct);
+    Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false, string? verifiedEmail = null);
+    Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null);
     Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct);
     Task UpdateProfileAsync(Guid id, string firstName, string lastName, string email, TenantRole role, CancellationToken ct);
-    Task SetPasswordAsync(Guid id, string password, CancellationToken ct);
+    Task RevokeWhatsAppAsync(Guid id, CancellationToken ct);
+    Task SetVerifiedEmailAsync(Guid id, string email, string? stamp, CancellationToken ct);
+    Task SetPasswordAsync(Guid id, string password, CancellationToken ct, string? expectedStamp = null);
     Task SetTemporaryPasswordAsync(Guid id, string password, CancellationToken ct);
     // Leaves the account unusable and without the person's name, so the document can sign up again from scratch.
     Task CloseAsync(Guid id, CancellationToken ct);
