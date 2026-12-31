@@ -1,3 +1,4 @@
+import type { ConsentKind, ConsentChannel, ClinicalAccessAction } from './status';
 import type { BackgroundKind, ClinicalEntryKind } from './clinical';
 import { sessionStore, type Session } from './session';
 import type { InvoiceStatus, LoginAccount, PaymentMethod, SmsConsentSource, VerificationChannel } from './status';
@@ -19,7 +20,22 @@ export type TokenDto = {
   mustChangePassword: boolean;
 };
 
-export type Clinic = { slug: string; name: string; setupRequired: boolean };
+export type Clinic = { slug: string; name: string; billingEnabled: boolean; fiscalEnabled: boolean; setupRequired: boolean };
+export type ControllerDetails = {
+  clinicName: string; name: string; taxId: string; address: string; locality: string;
+  province: string; email: string; privacyContact?: string | null; revision: number;
+};
+export type PrivacyCenter = {
+  noticeVersion: string; acceptedCurrent: boolean;
+  consents: { kind: ConsentKind; channel: ConsentChannel; noticeVersion: string; at: string }[];
+};
+export type ClinicalAccess = { at: string; userName: string; action: ClinicalAccessAction; detail?: string };
+export type SignatureStamp = { name: string; specialty: string; license?: string; hasImage: boolean; uploadedAt?: string };
+export type Profile = {
+  firstName: string; lastName: string; documentNumber: string; phone: string;
+  whatsAppAccepted: boolean; verifiedEmail?: string; photo?: string | null;
+};
+export type AppointmentChange = { id: string; at: string; start: string; status: string; professional: string; by?: string };
 // The privacy notice a person reads before giving their data; its version is what they agree to.
 export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; emailReady: boolean; whatsAppReady: boolean; whatsAppConsentText: string; sections: { title: string; body: string }[] };
 export type Location = { id: string; name: string; address: string; isActive: boolean };
@@ -45,6 +61,7 @@ export type BookingRequest = {
   memberNumber?: string | null;
   status: string;
   rejectionReason?: string | null;
+  location: string;
   previousStart?: string | null;
 };
 export type Professional = { id: string; firstName: string; lastName: string; email: string; licenseNumber?: string | null; specialtyId?: string | null };
@@ -71,9 +88,13 @@ export type Appointment = {
   start: string;
   end: string;
   status: string;
+  insurer?: string; memberNumber?: string; coverageAccepted?: boolean | null;
+  room?: string; specialty?: string; isOverbook: boolean;
   visitReason?: string | null;
 };
 export type WaitlistEntry = {
+  specialty: string;
+  professional?: string;
   id: string;
   patientId: string;
   patient: string;
@@ -95,6 +116,9 @@ export type Encounter = {
   note?: string | null;
   plan?: string | null;
   bloodPressure?: string | null;
+  heartRate?: number | null;
+  temperature?: number | null;
+  weightKg?: number | null;
   isClosed: boolean;
   createdAt: string;
   diagnoses: Diagnosis[];
@@ -113,7 +137,9 @@ export type ClinicalEntry = {
   text: string;
   plan?: string | null;
   diagnoses?: string | null;
+  bloodPressure?: string; heartRate?: number; temperature?: number; weightKg?: number;
   backgroundKind?: BackgroundKind | null;
+  hasAttachment: boolean;
   amendsFolio?: number | null;
 };
 export type BackgroundItem = { kind: BackgroundKind; text: string; folio: number; recordedAt: string; authorName: string };
@@ -164,13 +190,15 @@ export type Invoice = {
   balance: number;
   status: InvoiceStatus;
   createdAt: string;
+  fiscalSimulated: boolean;
   pointOfSale?: number | null;
   number?: number | null;
   items: { description: string; quantity: number; unitPrice: number; amount: number }[];
   payments: { id: string; amount: number; method: PaymentMethod; paidAt: string }[];
 };
 export type AuditEntry = { id: string; action: string; entity: string; detail?: string | null; timestamp: string };
-export type ScheduleBlock = { id: string; day: string; startTime: string; endTime: string; locationId: string; appointmentTypeId: string };
+export type Room = { id: string; locationId: string; name: string; isActive: boolean };
+export type ScheduleBlock = { roomId?: string | null; id: string; day: string; startTime: string; endTime: string; locationId: string; appointmentTypeId: string };
 
 let refreshing: Promise<string | null> | null = null;
 
@@ -192,11 +220,13 @@ async function refreshAccess() {
         method: 'POST',
         headers: { 'X-Refresh-Token': current.refresh },
       });
+      if (sessionStore.get()?.refresh !== current.refresh) return null;
       if (!response.ok) {
         await sessionStore.clear();
         return null;
       }
       const body = (await response.json()) as TokenDto;
+      if (sessionStore.get()?.refresh !== current.refresh) return null;
       const refresh = response.headers.get('x-refresh-token') ?? current.refresh;
       await sessionStore.save({ token: body.token, refresh, role: body.role, name: body.name, email: body.email });
       return body.token;
@@ -207,21 +237,30 @@ async function refreshAccess() {
   return refreshing;
 }
 
-export async function request<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+export async function fetchResponse(path: string, init: RequestInit = {}, auth = true) {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const token = auth ? sessionStore.get()?.token : null;
+  const session = auth ? sessionStore.get() : null;
+  const token = session?.token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response = await fetch(`${apiUrl}${path}`, { ...init, headers });
   if (response.status === 401 && auth && token) {
-    const next = await refreshAccess();
-    if (next) {
+    const active = sessionStore.get();
+    const next = active?.token === token ? await refreshAccess() : active?.token;
+    if (next && sessionStore.get()?.token === next && sessionStore.get()?.email === session.email) {
       headers.set('Authorization', `Bearer ${next}`);
       response = await fetch(`${apiUrl}${path}`, { ...init, headers });
     }
   }
-  if (!response.ok) throw new ApiError(await message(response));
+  if (session && sessionStore.get()?.email !== session.email)
+    throw new ApiError('La sesión cambió. Volvé a ingresar.', 401);
+  if (!response.ok) throw new ApiError(await message(response), response.status);
+  return response;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+  const response = await fetchResponse(path, init, auth);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -311,6 +350,13 @@ type VerifyPatient = { patientId: string; documentNumber: string; identityVerifi
 
 export const api = {
   clinic: () => request<Clinic>('/api/clinica', {}, false),
+  controller: () => request<ControllerDetails>('/api/configuracion/privacidad'),
+  saveController: (body: ControllerDetails) =>
+    request<ControllerDetails>('/api/configuracion/privacidad', { method: 'PUT', body: JSON.stringify(body) }),
+  privacyCenter: () => request<PrivacyCenter>('/api/cuenta/privacidad'),
+  acceptPrivacy: (privacyVersion: string) =>
+    request<PrivacyCenter>('/api/cuenta/privacidad/aceptar', { method: 'POST', body: JSON.stringify({ privacyVersion }) }),
+  accesses: () => request<ClinicalAccess[]>('/api/historia/accesos'),
   privacyNotice: () => request<PrivacyNotice>('/api/clinica/privacidad', {}, false),
   locations: () => request<Location[]>('/api/sedes', {}, false),
   saveLocation: (body: { name: string; address: string }, id?: string) =>
@@ -340,9 +386,9 @@ export const api = {
     request<RegistrationCode>('/api/cuenta/correo/codigo', { method: 'POST', body: JSON.stringify(body) }),
   confirmEmail: (body: { email: string; challengeId: string; code: string; privacyVersion: string }) =>
     request<void>('/api/cuenta/correo', { method: 'POST', body: JSON.stringify(body) }),
-  profile: () => request<{ firstName: string; lastName: string; documentNumber: string; phone: string; whatsAppAccepted: boolean; verifiedEmail?: string }>('/api/cuenta/perfil'),
-  updateProfile: (body: { whatsAppAccepted?: boolean; privacyVersion?: string; firstName: string; lastName: string; phone: string }) =>
-    request<{ firstName: string; lastName: string; documentNumber: string; phone: string; whatsAppAccepted: boolean; verifiedEmail?: string }>('/api/cuenta/perfil', { method: 'PUT', body: JSON.stringify(body) }),
+  profile: () => request<Profile>('/api/cuenta/perfil'),
+  updateProfile: (body: { photo?: string; whatsAppAccepted?: boolean; privacyVersion?: string; firstName: string; lastName: string; phone: string }) =>
+    request<Profile>('/api/cuenta/perfil', { method: 'PUT', body: JSON.stringify(body) }),
   createRequest: (body: {
     specialtyId: string;
     professionalId: string;
@@ -356,12 +402,27 @@ export const api = {
     memberNumber?: string | null;
     privacyVersion: string | null;
   }) => request<BookingRequest>('/api/solicitudes', { method: 'POST', body: JSON.stringify(body) }),
+  pendingRequests: () => request<BookingRequest[]>('/api/solicitudes'),
+  approve: (id: string) => request<Appointment>(`/api/solicitudes/${id}/aprobar`, { method: 'POST' }),
+  reject: (id: string, reason: string) =>
+    request<BookingRequest>(`/api/solicitudes/${id}/rechazar`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  requestSlots: (id: string, date: string) => request<Slot[]>(`/api/solicitudes/${id}/horarios?date=${date}`),
+  moveRequest: (id: string, start: string) =>
+    request<BookingRequest>(`/api/solicitudes/${id}/reprogramar`, { method: 'POST', body: JSON.stringify({ start }) }),
+  deskBook: (body: Pick<Slot, 'professionalId' | 'locationId' | 'appointmentTypeId' | 'start'> & {
+    firstName: string; lastName: string; documentNumber: string; phone: string;
+    patientInformed: boolean; insurerId: string | null; memberNumber: string | null;
+  }) => request<Appointment>('/api/turnos/mostrador', { method: 'POST', body: JSON.stringify(body) }),
   myRequests: () => request<BookingRequest[]>('/api/solicitudes/mias'),
   book: (body: { patientId?: string | null; professionalId: string; locationId: string; appointmentTypeId: string; start: string; visitReason?: string | null }) =>
     request<Appointment>('/api/turnos', { method: 'POST', body: JSON.stringify(body) }),
   day: (date: string, professionalId?: string) => request<Appointment[]>(`/api/turnos${query({ date, professionalId })}`),
   mine: () => request<Appointment[]>('/api/turnos/mios'),
   cancel: (id: string) => request<Appointment>(`/api/turnos/${id}/cancelar`, { method: 'POST' }),
+  changes: (id: string) => request<AppointmentChange[]>(`/api/turnos/${id}/cambios`),
+  noShow: (id: string) => request<Appointment>(`/api/turnos/${id}/ausente`, { method: 'POST' }),
+  coverage: (id: string, accepted: boolean) =>
+    request<Appointment>(`/api/turnos/${id}/cobertura`, { method: 'POST', body: JSON.stringify({ accepted }) }),
   checkIn: (id: string) => request<Appointment>(`/api/turnos/${id}/admitir`, { method: 'POST' }),
   reschedule: (id: string, start: string) => request<Appointment>(`/api/turnos/${id}/reprogramar`, { method: 'POST', body: JSON.stringify({ start }) }),
   waitlist: () => request<WaitlistEntry[]>('/api/lista-espera'),
@@ -370,6 +431,12 @@ export const api = {
   assignWaitlist: (id: string, start: string, appointmentTypeId: string) =>
     request<Appointment>(`/api/lista-espera/${id}/asignar`, { method: 'POST', body: JSON.stringify({ start, appointmentTypeId }) }),
   diagnoses: (q: string) => request<Diagnosis[]>(`/api/diagnosticos${query({ q })}`),
+  signature: () => request<SignatureStamp>('/api/historia/mi-firma'),
+  saveSignature: (contentBase64: string, password: string) => request<SignatureStamp>('/api/historia/mi-firma', {
+    method: 'PUT', body: JSON.stringify({ contentBase64, password }),
+  }),
+  removeSignature: () => request<SignatureStamp>('/api/historia/mi-firma', { method: 'DELETE' }),
+  pendingEncounters: () => request<Encounter[]>('/api/encuentros/pendientes'),
   encounterFor: (appointmentId: string) => request<Encounter | undefined>(`/api/encuentros/turno/${appointmentId}`),
   saveEncounter: (body: { appointmentId: string; note?: string | null; plan?: string | null; bloodPressure?: string | null; heartRate?: number | null; temperature?: number | null; weightKg?: number | null; treatmentThrough?: string | null; diagnosisIds: string[] }) =>
     request<Encounter>('/api/encuentros', { method: 'POST', body: JSON.stringify(body) }),
@@ -389,6 +456,7 @@ export const api = {
   record: (patientId: string) => request<MedicalRecord>(`/api/historias-medicas/${patientId}`),
   saveRecord: (patientId: string, body: Omit<MedicalRecord, 'patientId' | 'email'>) =>
     request<MedicalRecord>(`/api/historias-medicas/${patientId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  rooms: () => request<Room[]>('/api/consultorios'),
   schedule: (professionalId: string) => request<ScheduleBlock[]>(`/api/agendas${query({ professionalId })}`),
   saveSchedule: (professionalId: string, blocks: ScheduleBlock[]) =>
     request<ScheduleBlock[]>('/api/agendas', { method: 'PUT', body: JSON.stringify({ professionalId, blocks }) }),
@@ -416,19 +484,23 @@ export const statusLabel: Record<string, string> = {
   Accepted: 'Asignado',
 };
 
-export function todayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+// Use the clinic's calendar even when the device is abroad.
+export const clinicZone = process.env.EXPO_PUBLIC_CLINIC_TIME_ZONE ?? 'America/Argentina/Buenos_Aires';
+const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: clinicZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+export function todayIso(date = new Date()) {
+  const parts = dateFormat.formatToParts(date);
+  return ['year', 'month', 'day'].map(key => parts.find(p => p.type === key)?.value).join('-');
 }
 
 export function hora(iso: string) {
-  return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('es-AR', { timeZone: clinicZone, hour12: false, hour: '2-digit', minute: '2-digit' });
 }
 
 export function fechaCorta(iso: string) {
-  return new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('es-AR', { timeZone: clinicZone, day: 'numeric', month: 'short' });
 }
 
 export function diaLargo(date = new Date()) {
-  return new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+  return new Intl.DateTimeFormat('es-AR', { timeZone: clinicZone, weekday: 'long', day: 'numeric', month: 'long' }).format(date);
 }

@@ -1,3 +1,4 @@
+import { useClinic } from '../src/clinic';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
@@ -11,6 +12,7 @@ import { AuthField, AuthScreen, PasswordRules, styles, LoginHelp } from '../src/
 const AccountChoice = 409;
 
 export default function Ingreso() {
+  const { clinic } = useClinic();
   const router = useRouter();
   const params = useLocalSearchParams<{ desde?: string }>();
   const [documentNumber, setDocumentNumber] = useState('');
@@ -31,7 +33,7 @@ export default function Ingreso() {
         if (password !== repeat) throw new Error('Las contraseñas no coinciden.');
         await changeTemporaryPassword(temporary, password);
       } else {
-        const result = await login(documentNumber.trim(), password, account);
+        const result = await login(documentNumber.trim(), password, clinic.setupRequired ? LoginAccount.Staff : account);
         if ('temporary' in result) {
           setTemporary(result.token);
           setChoosing(false);
@@ -39,7 +41,7 @@ export default function Ingreso() {
           return;
         }
       }
-      router.replace(params.desde === AuthFrom.Solicitud ? '/(tabs)/turnos' : '/(tabs)/panel');
+      router.replace(clinic.setupRequired ? '/' : params.desde === AuthFrom.Solicitud ? '/(tabs)/turnos' : '/(tabs)/panel');
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === AccountChoice) setChoosing(true);
       setError(reason instanceof Error ? reason.message : 'No se pudo ingresar.');
@@ -86,13 +88,15 @@ export default function Ingreso() {
     <AuthScreen key="login" title={AuthLabel.SignIn} subtitle="Ingresá con tu documento y contraseña.">
       <AuthField label="Documento" autoComplete="username" placeholder="Número de documento" value={documentNumber} onChangeText={(value) => { setError(''); setDocumentNumber(value); }} />
       <AuthField label="Contraseña" autoComplete="current-password" secureTextEntry placeholder="Tu contraseña" value={password} onChangeText={(value) => { setError(''); setPassword(value); }} />
-      <LoginHelp />
+      {!clinic.setupRequired && <LoginHelp />}
       <ErrorText text={error} />
       <Button label={busy ? 'Entrando…' : AuthLabel.SignIn} disabled={busy} onPress={() => void submit()} />
-      <Text style={styles.prompt}>¿Todavía no tenés cuenta?</Text>
+      {!clinic.setupRequired && <>
+        <Text style={styles.prompt}>¿Todavía no tenés cuenta?</Text>
       <Button label={AuthLabel.CreatePatient} tone="ghost" disabled={busy}
         onPress={() => router.replace({ pathname: '/registro', params: { desde: params.desde ?? '' } })} />
       <Button label={AuthLabel.Guest} tone="ghost" disabled={busy} onPress={() => router.push('/reservar')} />
+      </>}
     </AuthScreen>
   );
 }

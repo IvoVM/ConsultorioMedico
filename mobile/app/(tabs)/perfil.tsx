@@ -1,6 +1,8 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Image, Text } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthLabel } from '../../src/status';
 import { api, type RegistrationCode } from '../../src/api';
 import { Consent, PhoneHint, PrivacyInfo, usePrivacyNotice } from '../../src/consent';
@@ -30,27 +32,30 @@ export default function Perfil() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
-  const [closePassword, setClosePassword] = useState('');
-  const [closing, setClosing] = useState(false);
-  const [closeError, setCloseError] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [photoChanged, setPhotoChanged] = useState(false);
 
-  // Closing keeps the clinical record and invoices, which the law keeps; it deletes open requests and the waitlist.
-  async function closeAccount() {
-    if (!closePassword) {
-      setCloseError('Escribí tu contraseña para confirmar.');
-      return;
-    }
-    setClosing(true);
-    setCloseError('');
+  useFocusEffect(useCallback(() => () => { setCurrentPassword(''); setCode(''); }, []));
+
+  async function choosePhoto() {
+    setError('');
+    setSaved('');
+    setSaving(true);
     try {
-      await api.closeAccount({ password: closePassword });
-      await sessionStore.clear();
-      router.replace('/ingreso');
-    } catch (reason) {
-      setCloseError(reason instanceof Error ? reason.message : 'No se pudo cerrar la cuenta.');
-    } finally {
-      setClosing(false);
-    }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1] });
+      if (result.canceled) return;
+      const { uri, width, height } = result.assets[0];
+      const side = Math.min(width, height);
+      const image = await ImageManipulator.manipulate(uri)
+        .crop({ originX: Math.floor((width - side) / 2), originY: Math.floor((height - side) / 2), width: side, height: side })
+        .resize({ width: 256, height: 256 }).renderAsync();
+      const jpeg = await image.saveAsync({ base64: true, format: SaveFormat.JPEG, compress: 0.8 });
+      if (!jpeg.base64 || jpeg.base64.length > 133332) throw new Error('Elegí una foto más liviana.');
+      setPhoto(jpeg.base64);
+      setPhotoChanged(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo preparar la foto.');
+    } finally { setSaving(false); }
   }
 
   useEffect(() => {
@@ -58,6 +63,7 @@ export default function Perfil() {
     api.profile()
       .then((profile) => {
         if (!alive) return;
+        setPhoto(profile.photo ?? '');
         setFirstName(profile.firstName);
         setLastName(profile.lastName);
         setDocumentNumber(profile.documentNumber);
@@ -106,6 +112,7 @@ export default function Perfil() {
     setSaved('');
     try {
       const profile = await api.updateProfile({
+        photo: photoChanged ? photo : undefined,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phone: formatted ?? phone,
@@ -118,7 +125,9 @@ export default function Perfil() {
       setWhatsApp(profile.whatsAppAccepted);
       setVerifiedEmail(profile.verifiedEmail ?? '');
       setPhone(formatPhone(profile.phone) ?? profile.phone);
-      if (current) await sessionStore.save({ ...current, name: `${profile.firstName} ${profile.lastName}`.trim() });
+      setPhotoChanged(false);
+      const session = sessionStore.get();
+      if (session && session.email === current?.email) await sessionStore.save({ ...session, name: `${profile.firstName} ${profile.lastName}`.trim() });
       setSaved('Guardamos tus datos.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudieron guardar los datos.');
@@ -128,11 +137,14 @@ export default function Perfil() {
   }
 
   return (
-    <Screen title="Tu perfil" subtitle="Nombre, apellido y teléfono. El documento identifica tu ficha y no se cambia.">
+    <Screen title="Mi perfil" subtitle="Podés actualizar tu foto y tus datos de contacto. El documento se gestiona en el consultorio.">
       <ErrorText text={error} />
       {loading ? null : (
         <>
           {patient && <PrivacyInfo notice={notice} />}
+          {!!photo && <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={{ alignSelf: 'center', width: 104, height: 104, borderRadius: 52 }} accessibilityLabel="Foto de perfil" />}
+          <Button label={photo ? 'Cambiar foto' : 'Elegir foto'} disabled={saving} tone="ghost" onPress={choosePhoto} />
+          {!!photo && <Button label="Quitar foto" disabled={saving} tone="ghost" onPress={() => { setPhoto(''); setPhotoChanged(true); setSaved(''); }} />}
           <Field label="Nombre" value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
           <Field label="Apellido" value={lastName} onChangeText={setLastName} autoComplete="family-name" />
           <Field label="Documento" value={documentNumber} editable={false} />
@@ -166,13 +178,7 @@ export default function Perfil() {
                 onPress={() => void verifyEmail()} />
             </>
           )}
-          <Text style={{ fontFamily: type.serif, fontSize: 24, color: colors.deep, marginTop: 24 }}>Cerrar la cuenta</Text>
-          <Text style={{ fontFamily: type.sans, fontSize: 15, lineHeight: 21, color: colors.ink }}>
-            Se borran tus solicitudes sin turno y tu lugar en la lista de espera. Tu historia clínica y tus comprobantes quedan guardados: la ley obliga a conservar la historia diez años. No se puede deshacer; si tenés turnos por venir, cancelalos antes. Para descargar todos tus datos, entrá al portal web en Privacidad.
-          </Text>
-          <Field label="Tu contraseña" secureTextEntry value={closePassword} onChangeText={setClosePassword} autoComplete="current-password" />
-          <ErrorText text={closeError} />
-          <Button label={closing ? 'Cerrando…' : 'Cerrar mi cuenta'} tone="pulse" disabled={closing} onPress={() => void closeAccount()} />
+          {patient && <Button label="Privacidad y datos personales" tone="ghost" onPress={() => router.push('/(tabs)/privacidad')} />}
         </>
       )}
     </Screen>

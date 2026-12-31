@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { formatPhone } from './account';
-import { api, hora, type AppointmentType, type Insurer, type Slot, type Specialty, AppointmentKind } from './api';
+import { api, diaLargo, todayIso, hora, type AppointmentType, type Insurer, type Location, type Slot, type Specialty, AppointmentKind } from './api';
 import { TenantRole } from './role';
 import { AuthFrom, AuthLabel } from './status';
 import { useSession } from './session';
-import { Consent, PhoneHint, PrivacyInfo, usePrivacyNotice } from './consent';
+import { staffConsentLabel, Consent, PhoneHint, PrivacyInfo, usePrivacyNotice } from './consent';
 import { colors, type } from './theme';
 import { Button, Empty, ErrorText, Field, Option, Screen } from './ui';
 
@@ -38,16 +38,18 @@ enum Step {
 export function BookScreen() {
   const router = useRouter();
   const { current } = useSession();
+  const desk = current?.role === TenantRole.Secretary || current?.role === TenantRole.TenantAdmin;
   const [intent, setIntent] = useState<Intent | null>(null);
   const [step, setStep] = useState<Step>(Step.Specialty);
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [types, setTypes] = useState<AppointmentType[]>([]);
-  const [locationIds, setLocationIds] = useState<string[]>([]);
+  const [sites, setSites] = useState<Location[]>([]);
+  const siteName = (id: string) => sites.find(site => site.id === id)?.name ?? '';
   const [specialtyId, setSpecialtyId] = useState('');
   const [studyId, setStudyId] = useState('');
   const [visitTypeIds, setVisitTypeIds] = useState<string[]>([]);
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState(new Date(todayIso() + 'T12:00:00').getFullYear());
+  const [month, setMonth] = useState(new Date(todayIso() + 'T12:00:00').getMonth() + 1);
   const [openDays, setOpenDays] = useState<string[]>([]);
   const [dayIso, setDayIso] = useState('');
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -75,7 +77,7 @@ export function BookScreen() {
       .then(async ([locations, nextSpecialties, nextTypes]) => {
         setSpecialties(nextSpecialties);
         setTypes(nextTypes);
-        setLocationIds(locations.filter((item) => item.isActive).map((item) => item.id));
+        setSites(locations.filter(item => item.isActive));
         if (current?.role === TenantRole.Patient) {
           const profile = await api.profile().catch(() => null);
           if (!profile) return;
@@ -115,6 +117,16 @@ export function BookScreen() {
   function accepts(item: Slot) {
     if (intent === Intent.Estudio) return item.appointmentTypeId === studyId;
     return visitTypeIds.includes(item.appointmentTypeId);
+  }
+
+  function clearPatient() {
+    setAccepted(false);
+    if (!desk) return;
+    setFirstName('');
+    setLastName('');
+    setDocumentNumber('');
+    setPhone('');
+    setMemberNumber('');
   }
 
   function resetSchedule() {
@@ -164,15 +176,15 @@ export function BookScreen() {
     }
   }
 
-  async function slotsFor(iso: string, ids = typeIds, specialty = specialtyId) {
-    const lists = await Promise.all(locationIds.map((locationId) => api.availability(locationId, specialty, iso)));
+  async function slotsFor(iso: string) {
+    const lists = await Promise.all(sites.map(site => api.availability(site.id, specialtyId, iso)));
     const now = Date.now();
     return lists.flat().filter((item) => new Date(item.start).getTime() > now && accepts(item)).sort((left, right) => left.start.localeCompare(right.start));
   }
 
   async function chooseManual() {
     setOffer(null);
-    const today = new Date();
+    const today = new Date(todayIso() + 'T12:00:00');
     setYear(today.getFullYear());
     setMonth(today.getMonth() + 1);
     setStep(Step.Day);
@@ -183,7 +195,7 @@ export function BookScreen() {
     setSeeking(true);
     setError('');
     try {
-      const now = new Date();
+      const now = new Date(todayIso() + 'T12:00:00');
       const today = isoDate(now);
       let found: Slot | null = null;
       for (let offset = 0; offset < 4 && !found; offset++) {
@@ -215,12 +227,13 @@ export function BookScreen() {
   }
 
   async function applySlot(chosen: Slot) {
-    const iso = chosen.start.slice(0, 10);
+    const iso = todayIso(new Date(chosen.start));
     const [nextYear, nextMonth] = iso.split('-').map(Number);
     setDayIso(iso);
     setYear(nextYear);
     setMonth(nextMonth);
     setSlot(chosen);
+    setAccepted(false);
     setCoverage(Coverage.Particular);
     setInsurerId('');
     setMemberNumber('');
@@ -247,7 +260,7 @@ export function BookScreen() {
 
   async function shiftMonth(delta: number) {
     const next = new Date(year, month - 1 + delta, 1);
-    const today = new Date();
+    const today = new Date(todayIso() + 'T12:00:00');
     if (next.getFullYear() < today.getFullYear() || (next.getFullYear() === today.getFullYear() && next.getMonth() < today.getMonth())) return;
     setYear(next.getFullYear());
     setMonth(next.getMonth() + 1);
@@ -306,27 +319,30 @@ export function BookScreen() {
   }
 
   async function send() {
-    if (!slot) return;
+    if (!slot || sending) return;
     setError('');
     if (!accepted) {
-      setError('Leé el aviso de privacidad y marcá que lo aceptás para enviar la solicitud.');
+      setError(desk ? 'Confirmá que informaste al paciente.' : 'Leé el aviso de privacidad y marcá que lo aceptás para enviar la solicitud.');
       return;
     }
     setSending(true);
     try {
-      await api.createRequest({
-        specialtyId,
+      const details = {
         professionalId: slot.professionalId,
         locationId: slot.locationId,
         appointmentTypeId: slot.appointmentTypeId,
         start: slot.start,
-        name: `${firstName.trim()} ${lastName.trim()}`,
         phone: phone.trim(),
         documentNumber: documentNumber.trim(),
         insurerId: coverage === Coverage.Obra ? insurerId : null,
         memberNumber: coverage === Coverage.Obra ? memberNumber.trim() : null,
-        privacyVersion: notice?.version ?? null,
-      });
+      };
+      if (desk) {
+        await api.deskBook({ ...details, firstName: firstName.trim(), lastName: lastName.trim(), patientInformed: accepted });
+      } else {
+        await api.createRequest({ ...details, specialtyId, name: `${firstName.trim()} ${lastName.trim()}`, privacyVersion: notice?.version ?? null });
+      }
+      clearPatient();
       setStep(Step.Done);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo enviar la solicitud.');
@@ -339,9 +355,9 @@ export function BookScreen() {
     ? intent === Intent.Estudio ? '¿Qué estudio necesitás?' : '¿Qué consulta necesitás?'
     : step === Step.Day ? '¿Qué día te queda bien?'
       : step === Step.Time ? '¿A qué hora?'
-        : step === Step.Data ? 'Tus datos'
-          : step === Step.Coverage ? '¿Tenés obra social?'
-            : step === Step.Review ? 'Revisá la solicitud'
+        : step === Step.Data ? desk ? 'Datos del paciente' : 'Tus datos'
+          : step === Step.Coverage ? desk ? 'Cobertura del paciente' : '¿Tenés obra social?'
+            : step === Step.Review ? desk ? 'Revisá el turno' : 'Revisá la solicitud'
               : 'Listo';
 
   const hint = step === Step.Specialty
@@ -350,21 +366,23 @@ export function BookScreen() {
       : 'Es para ver a un profesional. Después podés tomar el turno más próximo o elegir el día.'
     : step === Step.Day ? 'Solo aparecen los días con un horario libre.'
       : step === Step.Time ? `${specialtyName}. Elegí un horario.`
+        : step === Step.Data && desk ? 'Cargá los datos de la persona que va a atenderse.'
         : step === Step.Data ? 'Nombre, apellido, documento y teléfono. La secretaría necesita tu teléfono para contactarte sobre el turno.'
           : step === Step.Coverage ? (insurers.length ? 'Si no tenés, el turno queda como particular.' : 'Este profesional atiende como particular.')
-            : step === Step.Review ? 'Al enviarla, la secretaría confirma el turno.'
-              : current
+            : step === Step.Review ? desk ? 'Confirmá los datos para reservar el turno.' : 'Al enviarla, la secretaría confirma el turno.'
+              : desk ? 'Turno reservado.' : current
                 ? 'La secretaría puede contactarte para confirmar el turno. Seguí tu solicitud en Mis turnos.'
                 : 'La secretaría puede contactarte para confirmar el turno. Para ver tus turnos, vinculá tu cuenta en el consultorio.';
 
   const cells = useMemo(() => monthCells(year, month, openDays), [year, month, openDays]);
-  const today = new Date();
+  const today = new Date(todayIso() + 'T12:00:00');
   const canGoBack = year > today.getFullYear() || (year === today.getFullYear() && month > today.getMonth() + 1);
   const monthTitle = `${capitalize(new Date(year, month - 1, 1).toLocaleDateString('es-AR', { month: 'long' }))} ${year}`;
   const insurerName = insurers.find((item) => item.id === insurerId)?.name ?? '';
 
   return (
-    <Screen title="Reservá tu turno" subtitle={intent ? hint : 'Una consulta es ver a un profesional. Un estudio es una práctica, como un electrocardiograma.'}>
+    <Screen title={desk ? "Dar turno" : "Reservá tu turno"} subtitle={intent ? hint : 'Una consulta es ver a un profesional. Un estudio es una práctica, como un electrocardiograma.'}>
+      {!intent && <ErrorText text={error} />}
       {!intent ? (
         loading ? <Empty text="Cargando servicios…" /> : (
           <>
@@ -375,7 +393,8 @@ export function BookScreen() {
         )
       ) : (
         <>
-          <Button label="Cambiar entre consulta y estudio" tone="ghost" onPress={() => { setIntent(null); setOffer(null); setError(''); resetSchedule(); }} />
+          <Button label="Cambiar entre consulta y estudio" tone="ghost" disabled={sending}
+            onPress={() => { clearPatient(); setIntent(null); setOffer(null); setError(''); resetSchedule(); }} />
           {step !== Step.Done ? <Text style={{ fontFamily: type.sansBold, color: colors.ink }}>{question}</Text> : <Text style={{ fontFamily: type.serif, fontSize: 28, lineHeight: 32, color: colors.deep }}>Listo</Text>}
           <ErrorText text={error} />
           {step === Step.Specialty ? (
@@ -418,10 +437,10 @@ export function BookScreen() {
           {step === Step.Time ? (
             slots.length === 0 ? <Empty text="Ese día ya no tiene horarios libres." /> : slots.map((item) => (
               <Option
-                key={`${item.professionalId}-${item.start}`}
+                key={`${item.locationId}-${item.professionalId}-${item.appointmentTypeId}-${item.start}`}
                 title={hora(item.start)}
-                detail={item.professional}
-                selected={slot?.start === item.start && slot.professionalId === item.professionalId}
+                detail={[item.professional, item.appointmentType, siteName(item.locationId)].join(' · ')}
+                selected={slot?.start === item.start && slot.professionalId === item.professionalId && slot.locationId === item.locationId && slot.appointmentTypeId === item.appointmentTypeId}
                 onPress={() => void applySlot(item)}
               />
             ))
@@ -457,18 +476,19 @@ export function BookScreen() {
             <>
               <Summary label="Servicio" value={specialtyName} />
               <Summary label="Cuándo" value={when(slot.start)} />
+              <Summary label="Sede" value={siteName(slot.locationId)} />
               <Summary label="Profesional" value={slot.professional} />
               <Summary label="Nombre" value={firstName} />
               <Summary label="Apellido" value={lastName} />
               <Summary label="Documento" value={documentNumber} />
               <Summary label="Teléfono" value={phone} />
               <Summary label="Cobertura" value={coverage === Coverage.Obra ? `${insurerName} · ${memberNumber}` : 'Particular'} />
-              <Consent notice={notice} accepted={accepted} onChange={setAccepted} />
-              <Button label={sending ? 'Enviando…' : 'Enviar solicitud'} disabled={sending} onPress={() => void send()} />
+              <Consent label={desk ? staffConsentLabel : undefined} notice={notice} accepted={accepted} onChange={setAccepted} />
+              <Button label={sending ? 'Enviando…' : desk ? 'Confirmar turno' : 'Enviar solicitud'} disabled={sending} onPress={() => void send()} />
             </>
           ) : null}
           {step === Step.Done ? (
-            current ? <Button label="Volver al inicio" onPress={() => router.replace('/(tabs)/panel')} /> : (
+            current ? <Button label={desk ? 'Ir al mostrador' : 'Ver mis turnos'} onPress={() => { setIntent(null); resetSchedule(); router.navigate(desk ? '/(tabs)/secretaria' : '/(tabs)/turnos'); }} /> : (
               <Button
                 label={AuthLabel.CreatePatient}
                 onPress={() => router.push({ pathname: '/registro', params: { desde: AuthFrom.Solicitud } })}
@@ -493,7 +513,7 @@ export function BookScreen() {
             ) : null}
             {offer === Offer.Confirm && nearest ? (
               <>
-                <Text style={{ fontFamily: type.sans, fontSize: 16, lineHeight: 22, color: colors.ink }}>El más próximo es el {when(nearest.start)} con {nearest.professional}. ¿Te parece bien?</Text>
+                <Text style={{ fontFamily: type.sans, fontSize: 16, lineHeight: 22, color: colors.ink }}>El más próximo es el {when(nearest.start)} con {nearest.professional} en {siteName(nearest.locationId)}. ¿Te parece bien?</Text>
                 <Option title="Sí, me parece bien" onPress={() => void applySlot(nearest)} />
                 <Option title="No, elijo el día y la hora" onPress={() => void chooseManual()} />
               </>
@@ -537,6 +557,6 @@ function capitalize(value: string) {
 
 function when(value: string) {
   const date = new Date(value);
-  const label = date.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const label = diaLargo(date);
   return `${capitalize(label)}, ${hora(value)}`;
 }

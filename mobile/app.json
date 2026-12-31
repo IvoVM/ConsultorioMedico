@@ -23,6 +23,15 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-font", "expo-secure-store"]
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      ["expo-image-picker", {
+        "photosPermission": "Elegí una imagen para tu perfil o firma profesional.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }]
+    ]
   }
 }

@@ -20,7 +20,7 @@ export function Screen({
   children: ReactNode;
 }) {
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       <View style={styles.body}>{children}</View>
@@ -44,6 +44,7 @@ export function Button({
   return (
     <Press
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => {
@@ -173,17 +174,17 @@ const styles = StyleSheet.create({
   title: { fontFamily: type.serif, fontSize: 32, color: colors.deep, lineHeight: 36 },
   subtitle: { fontFamily: type.sans, fontSize: 16, color: colors.ink, lineHeight: 22 },
   body: { gap: 12, marginTop: 12 },
-  button: { minHeight: 48, borderRadius: 4, backgroundColor: colors.clinic, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { minHeight: 48, borderRadius: 9, backgroundColor: colors.clinic, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.rule },
   pulse: { backgroundColor: colors.pulse },
   disabled: { opacity: 0.5 },
-  buttonText: { fontFamily: type.sansBold, color: colors.onAccent, fontSize: 16 },
+  buttonText: { textAlign: 'center', fontFamily: type.sansBold, color: colors.onAccent, fontSize: 16 },
   ghostText: { color: colors.deep },
   field: { gap: 6 },
   label: { fontFamily: type.sansBold, color: colors.ink, fontSize: 14 },
   input: {
     minHeight: 48,
-    borderRadius: 4,
+    borderRadius: 9,
     backgroundColor: colors.input,
     paddingHorizontal: 12,
     fontFamily: type.sans,
@@ -192,12 +193,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.outline,
   },
-  card: { backgroundColor: colors.surface, borderRadius: 8, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.rule },
+  card: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, gap: 9, borderWidth: 1, borderColor: colors.rule },
   empty: { fontFamily: type.sans, color: colors.ink, fontSize: 16, lineHeight: 22 },
   error: { fontFamily: type.sans, color: colors.pulse, fontSize: 15, lineHeight: 21 },
   option: {
     minHeight: 72,
-    borderRadius: 4,
+    borderRadius: 9,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.rule,
@@ -211,7 +212,7 @@ const styles = StyleSheet.create({
   optionTitleOn: { color: colors.onAccent },
   optionDetail: { fontFamily: type.sans, fontSize: 15, lineHeight: 20, color: colors.ink },
   optionDetailOn: { color: colors.onAccent },
-  choice: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 4, backgroundColor: colors.mist, justifyContent: 'center' },
+  choice: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, backgroundColor: colors.mist, justifyContent: 'center' },
   choiceOn: { backgroundColor: colors.clinic },
   choiceText: { fontFamily: type.sansBold, color: colors.ink, fontSize: 16 },
   choiceTextOn: { color: colors.onAccent },

@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { api, diaLargo, fechaCorta, hora, statusLabel, todayIso, type Appointment } from '../../src/api';
 import { logout } from '../../src/api';
@@ -15,27 +15,37 @@ export default function Panel() {
   const [items, setItems] = useState<Appointment[]>([]);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!current) return;
-    const load = current.role === TenantRole.Patient ? api.mine() : api.day(todayIso());
-    load
-      .then((list) => {
-        const upcoming = current.role === TenantRole.Patient
-          ? list.filter((item) => item.status !== AppointmentStatus.Cancelled && item.status !== AppointmentStatus.NoShow && new Date(item.start) >= new Date(new Date().setHours(0, 0, 0, 0)))
-          : list;
-        setItems(upcoming.sort((a, b) => a.start.localeCompare(b.start)));
+  const patient = current?.role === TenantRole.Patient;
+  const doctor = current?.role === TenantRole.Doctor;
+  const [loading, setLoading] = useState(true);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    const today = todayIso();
+    (patient ? api.mine() : api.day(today))
+      .then(list => {
+        if (!active) return;
+        const upcoming = list.filter(item => item.status !== AppointmentStatus.Cancelled &&
+          (!patient || (item.status !== AppointmentStatus.NoShow && todayIso(new Date(item.start)) >= today)));
+        setItems(upcoming.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)));
       })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'No se pudo cargar el día.'));
-  }, [current]);
+      .catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [patient]));
 
   return (
     <Screen title={current?.name ?? 'Hoy'} subtitle={diaLargo()}>
       <ErrorText text={error} />
-      {items.length === 0 ? <Empty text="No hay turnos para mostrar." /> : null}
-      {items.map((item) => (
+      <Button label={patient ? 'Mis turnos' : doctor ? 'Ir a atención' : 'Abrir mostrador'}
+        onPress={() => router.navigate(patient ? '/(tabs)/turnos' : doctor ? '/(tabs)/medico' : '/(tabs)/secretaria')} />
+      {loading ? <Empty text="Actualizando agenda…" /> : !error && items.length === 0 ? <Empty text="No hay turnos para mostrar." /> : null}
+      {!loading && !error && items.map((item) => (
         <Card key={item.id}>
           <Text style={{ fontFamily: type.sansBold, color: colors.deep }}>{hora(item.start)} · {statusLabel[item.status] ?? item.status}</Text>
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>{current?.role === TenantRole.Patient ? item.professional : item.patient}</Text>
+          <Empty text={[item.location, item.room, item.isOverbook && 'Sobreturno'].filter(Boolean).join(' · ')} />
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.appointmentType} · {fechaCorta(item.start)}</Text>
         </Card>
       ))}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { api, type AppointmentType, type Fee } from '../../src/api';
+import { api, todayIso, type AppointmentType, type Fee } from '../../src/api';
 import { colors, type } from '../../src/theme';
 import { Button, Card, Choice, ErrorText, Field, Screen } from '../../src/ui';
 
@@ -57,7 +57,7 @@ export default function Aranceles() {
             return;
           }
           api
-            .createFee(typeId, next, new Date().toISOString().slice(0, 10))
+            .createFee(typeId, next, todayIso())
             .then(() => {
               setAmount('');
               setError('');

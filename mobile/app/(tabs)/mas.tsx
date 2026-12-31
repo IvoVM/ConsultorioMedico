@@ -1,42 +1,44 @@
 import { useRouter } from 'expo-router';
+import { logout } from '../../src/api';
+import { useClinic } from '../../src/clinic';
+import { TenantRole } from '../../src/role';
 import { useSession } from '../../src/session';
-import { Button, Screen } from '../../src/ui';
-
-const links: Record<string, { href: string; label: string }[]> = {
-  Patient: [
-    { href: '/(tabs)/turnos', label: 'Mis turnos' },
-    { href: '/(tabs)/historia', label: 'Historia clínica' },
-    { href: '/(tabs)/perfil', label: 'Perfil' },
-    { href: '/(tabs)/comprobantes', label: 'Mis comprobantes' },
-  ],
-  Doctor: [
-    { href: '/(tabs)/medico', label: 'Atención' },
-    { href: '/(tabs)/historia', label: 'Historia clínica' },
-  ],
-  Secretary: [
-    { href: '/(tabs)/secretaria', label: 'Mostrador' },
-  ],
-  TenantAdmin: [
-    { href: '/(tabs)/secretaria', label: 'Mostrador' },
-    { href: '/(tabs)/organizacion', label: 'Organización' },
-    { href: '/(tabs)/pacientes', label: 'Pacientes' },
-    { href: '/(tabs)/empleados', label: 'Empleados' },
-    { href: '/(tabs)/agendas', label: 'Agendas' },
-    { href: '/(tabs)/aranceles', label: 'Aranceles' },
-    { href: '/(tabs)/comprobantes', label: 'Comprobantes' },
-    { href: '/(tabs)/auditoria', label: 'Auditoría' },
-  ],
-};
+import { Button, Option, Screen } from '../../src/ui';
 
 export default function Mas() {
   const { current } = useSession();
+  const { clinic } = useClinic();
   const router = useRouter();
-  const items = links[current?.role ?? ''] ?? [];
+  const admin = current?.role === TenantRole.TenantAdmin;
+  const desk = admin || current?.role === TenantRole.Secretary;
+  const doctor = current?.role === TenantRole.Doctor;
+  const patient = current?.role === TenantRole.Patient;
+  const link = (route: string, title: string, detail?: string) =>
+    <Option title={title} detail={detail} onPress={() => router.push(`/(tabs)/${route}`)} />;
+
   return (
-    <Screen title="Más" subtitle="Las mismas tareas que en el escritorio.">
-      {items.map((item) => (
-        <Button key={item.href} label={item.label} tone="ghost" onPress={() => router.push(item.href as never)} />
-      ))}
+    <Screen title={current?.name ?? 'Más'} subtitle="Herramientas y opciones de tu cuenta">
+      {link('perfil', 'Mi perfil', 'Foto y datos de contacto')}
+      {patient && link('turnos', 'Mis turnos', 'Solicitudes, próximos turnos y cancelados')}
+      {patient && link('privacidad', 'Privacidad', 'Aceptaciones, descarga de datos y cierre de cuenta')}
+      {doctor && link('medico', 'Atención')}
+      {doctor && link('firma', 'Firma y sello')}
+      {(patient || doctor) && link('historia', 'Historia clínica')}
+      {desk && <>
+        {link('secretaria', 'Mostrador', 'Agenda, admisiones y lista de espera')}
+        {link('solicitudes', 'Solicitudes de turnos', 'Confirmar, reprogramar o rechazar')}
+        {link('pacientes', 'Pacientes')}
+      </>}
+      {(patient || desk) && clinic.billingEnabled && link('comprobantes', patient ? 'Mis comprobantes' : 'Comprobantes')}
+      {admin && <>
+        {link('configuracion', 'Datos de la clínica', 'Nombre público y responsable de los datos')}
+        {link('organizacion', 'Organización')}
+        {link('empleados', 'Empleados')}
+        {link('agendas', 'Agendas')}
+        {link('aranceles', 'Aranceles')}
+        {link('auditoria', 'Auditoría')}
+      </>}
+      <Button label="Cerrar sesión" tone="ghost" onPress={logout} />
     </Screen>
   );
 }

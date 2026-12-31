@@ -1,8 +1,11 @@
+import { Download } from '../../src/download';
+import type { ClinicalAccess } from '../../src/api';
+import type { ClinicalAccessAction } from '../../src/status';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { HistoryAccess } from '../../src/history-access';
 import { Text } from 'react-native';
-import { api, fechaCorta, todayIso, type Appointment, type History } from '../../src/api';
+import { api, clinicZone, fechaCorta, todayIso, type Appointment, type History } from '../../src/api';
 import { backgroundLabels, entryTitle } from '../../src/clinical';
 import { TenantRole } from '../../src/role';
 import { useSession } from '../../src/session';
@@ -81,6 +84,8 @@ function Folios({ patientId }: { patientId?: string }) {
           <Text style={{ fontFamily: type.sansBold, color: history.brokenFolio == null ? colors.deep : colors.ink }}>
             {history.brokenFolio == null ? 'Integridad verificada' : `El folio ${history.brokenFolio} no coincide con su sello`}
           </Text>
+          <Download label="Descargar historia completa en PDF" name="historia" path={'/api/historia/copia' + (patientId ? '?patientId=' + patientId : '')} />
+          {!patientId && <AccessLog />}
           {history.background.map((item) => (
             <Card key={item.kind}>
               <Text style={{ fontFamily: type.sansBold, color: colors.deep }}>{backgroundLabels[item.kind]}</Text>
@@ -107,6 +112,9 @@ function Folios({ patientId }: { patientId?: string }) {
                 {item.signed ? `Firmó ${item.authorName}${item.authorLicense ? `, ${item.authorLicense}` : ''}` : 'Sin firma: cargado antes de la firma electrónica'}
               </Text>
               <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.text}</Text>
+              {[item.bloodPressure, item.heartRate, item.temperature, item.weightKg].some(Boolean) &&
+                <Empty text={[item.bloodPressure, item.heartRate && item.heartRate + ' lpm', item.temperature && item.temperature + ' °C', item.weightKg && item.weightKg + ' kg'].filter(Boolean).join(' · ')} />}
+              {item.hasAttachment && <Download label="Descargar adjunto" name={`folio-${item.folio}`} path={`/api/historia/folios/${item.id}/adjunto`} />}
               {item.plan ? <Text style={{ fontFamily: type.sans, color: colors.ink }}>Indicaciones: {item.plan}</Text> : null}
               {item.diagnoses ? <Text style={{ fontFamily: type.sans, color: colors.ink }}>CIE-10: {item.diagnoses}</Text> : null}
             </Card>
@@ -115,4 +123,33 @@ function Folios({ patientId }: { patientId?: string }) {
       ) : null}
     </>
   );
+}
+
+const labels: Record<ClinicalAccessAction, string> = {
+  View: 'Consulta', Copy: 'Copia', Sign: 'Firma', Amend: 'Corrección', Attachment: 'Adjunto',
+  Emergency: 'Acceso de urgencia', OpenHistory: 'Apertura', EndTreatment: 'Fin del seguimiento',
+};
+
+function AccessLog() {
+  const [log, setLog] = useState<ClinicalAccess[]>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function toggle() {
+    if (log) return setLog(undefined);
+    setError('');
+    setBusy(true);
+    try { setLog(await api.accesses()); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudieron leer los accesos.'); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <Button label={log ? 'Ocultar accesos' : 'Quién consultó mi historia'} tone="ghost" disabled={busy} onPress={toggle} />
+    <ErrorText text={error} />
+    {log?.length === 0 && <Empty text="Sin accesos registrados." />}
+    {log?.map((access, index) => <Card key={index}>
+      <Empty text={`${access.userName} · ${labels[access.action]}`} />
+      <Empty text={new Date(access.at).toLocaleString('es-AR', { timeZone: clinicZone, hour12: false })} />
+      {!!access.detail && <Empty text={access.detail} />}
+    </Card>)}
+  </>;
 }

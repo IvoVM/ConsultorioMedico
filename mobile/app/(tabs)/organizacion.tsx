@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { api, AppointmentKind, type AppointmentType, type Location, type Professional, type Service, type Specialty } from '../../src/api';
 import { colors, type } from '../../src/theme';
-import { Button, Card, ErrorText, Field, Screen } from '../../src/ui';
+import { Button, Card, Choice, ErrorText, Field, Screen } from '../../src/ui';
 
 export default function Organizacion() {
   const [locations, setLocations] = useState<Location[]>([]);
@@ -13,6 +13,9 @@ export default function Organizacion() {
   const [locationName, setLocationName] = useState('');
   const [address, setAddress] = useState('');
   const [specialtyName, setSpecialtyName] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [specialtyId, setSpecialtyId] = useState('');
+  const selected = specialties.find(item => item.id === specialtyId);
   const [serviceName, setServiceName] = useState('');
   const [typeName, setTypeName] = useState('');
   const [minutes, setMinutes] = useState('30');
@@ -56,15 +59,19 @@ export default function Organizacion() {
       {specialties.map((item) => (
         <Card key={item.id}><Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.name}</Text></Card>
       ))}
+      <Text style={{ color: colors.deep, fontFamily: type.sansBold }}>Sede del servicio</Text>
+      {locations.filter(l => l.isActive).map(l => <Choice key={l.id} label={l.name} selected={locationId === l.id} onPress={() => setLocationId(l.id)} />)}
       <Field label="Nuevo servicio" value={serviceName} onChangeText={setServiceName} />
-      <Button label="Agregar servicio en la primera sede" disabled={!locations[0]} onPress={() => void run(() => api.saveService({ locationId: locations[0].id, name: serviceName }))} />
+      <Button label="Agregar servicio" disabled={!locationId} onPress={() => void run(() => api.saveService({ locationId, name: serviceName }))} />
       {services.map((item) => (
         <Card key={item.id}><Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.name}</Text></Card>
       ))}
+      <Text style={{ color: colors.deep, fontFamily: type.sansBold }}>Especialidad para tipos de turno y profesionales</Text>
+      {specialties.map(t => <Choice key={t.id} label={t.name} selected={specialtyId === t.id} onPress={() => setSpecialtyId(t.id)} />)}
       <Field label="Tipo de turno" value={typeName} onChangeText={setTypeName} />
       <Field label="Minutos" keyboardType="number-pad" value={minutes} onChangeText={setMinutes} />
-      <Button label="Agregar consulta" onPress={() => void run(() => api.saveType({ name: typeName, durationMinutes: Number(minutes), specialtyId: specialties[0]?.id ?? null, kind: AppointmentKind.Consulta }))} />
-      <Button label="Agregar estudio" onPress={() => void run(() => api.saveType({ name: typeName, durationMinutes: Number(minutes), specialtyId: specialties[0]?.id ?? null, kind: AppointmentKind.Estudio }))} />
+      <Button label="Agregar consulta" disabled={!selected} onPress={() => void run(() => api.saveType({ name: typeName, durationMinutes: Number(minutes), specialtyId, kind: AppointmentKind.Consulta }))} />
+      <Button label="Agregar estudio" disabled={!selected} onPress={() => void run(() => api.saveType({ name: typeName, durationMinutes: Number(minutes), specialtyId, kind: AppointmentKind.Estudio }))} />
       {types.map((item) => (
         <Card key={item.id}><Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.name} · {item.durationMinutes} min</Text></Card>
       ))}
@@ -72,8 +79,8 @@ export default function Organizacion() {
         <Card key={item.id}>
           <Text style={{ fontFamily: type.sansBold, color: colors.deep }}>{item.lastName}, {item.firstName}</Text>
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.email}</Text>
-          {specialties[0] ? (
-            <Button label={`Asignar ${specialties[0].name}`} tone="ghost" onPress={() => void run(() => api.assignSpecialty(item.id, specialties[0].id))} />
+          {selected && selected.id !== item.specialtyId ? (
+            <Button label={`Asignar ${selected.name}`} tone="ghost" onPress={() => void run(() => api.assignSpecialty(item.id, selected.id))} />
           ) : null}
         </Card>
       ))}

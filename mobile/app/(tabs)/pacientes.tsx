@@ -1,3 +1,5 @@
+import { TenantRole } from '../../src/role';
+import { useSession } from '../../src/session';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { formatPhone } from '../../src/account';
@@ -7,6 +9,8 @@ import { Consent, PhoneHint, PrivacyInfo, staffConsentLabel, usePrivacyNotice } 
 import { Button, Card, ErrorText, Field, Screen } from '../../src/ui';
 
 export default function Pacientes() {
+  const { current } = useSession();
+  const admin = current?.role === TenantRole.TenantAdmin;
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<PatientCard[]>([]);
   const [form, setForm] = useState({ firstName: '', lastName: '', documentNumber: '', birthDate: '', phone: '' });
@@ -17,7 +21,7 @@ export default function Pacientes() {
   const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   return (
-    <Screen title="Pacientes" subtitle="Buscá por nombre o documento, o dalos de alta.">
+    <Screen title="Pacientes" subtitle="Buscá por nombre o documento.">
       <Field label="Buscar" value={query} onChangeText={setQuery} />
       <Button
         label="Buscar"
@@ -31,6 +35,8 @@ export default function Pacientes() {
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>{item.documentNumber} · {item.phone}</Text>
         </Card>
       ))}
+      <ErrorText text={error} />
+      {admin && <>
       <PrivacyInfo notice={notice} />
       <Field label="Nombre" value={form.firstName} onChangeText={set('firstName')} />
       <Field label="Apellido" value={form.lastName} onChangeText={set('lastName')} />
@@ -39,7 +45,6 @@ export default function Pacientes() {
       <Field label="Teléfono (obligatorio)" keyboardType="phone-pad" placeholder="+54 11 00000000" value={form.phone} onChangeText={set('phone')} onBlur={() => { const formatted = formatPhone(form.phone); if (formatted) set('phone')(formatted); }} />
       <PhoneHint />
       <Consent hideLink notice={notice} accepted={informed} onChange={setInformed} label={staffConsentLabel} />
-      <ErrorText text={error} />
       {password ? <Text style={{ fontFamily: type.sansBold, color: colors.deep }}>Clave temporal: {password}</Text> : null}
       <Button
         label="Crear paciente"
@@ -55,10 +60,15 @@ export default function Pacientes() {
             return;
           }
           api.createPatient({ ...form, phone, patientInformed: true })
-            .then((created) => setPassword(created.temporaryPassword))
+            .then((created) => {
+              setPassword(created.temporaryPassword);
+              setForm({ firstName: '', lastName: '', documentNumber: '', birthDate: '', phone: '' });
+              setInformed(false);
+            })
             .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'No se pudo crear.'));
         }}
       />
+      </>}
     </Screen>
   );
 }

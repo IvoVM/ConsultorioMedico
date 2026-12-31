@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Download } from '../../src/download';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { api, fechaCorta, type Invoice } from '../../src/api';
 import { TenantRole } from '../../src/role';
@@ -20,18 +22,20 @@ export default function Comprobantes() {
   const { current } = useSession();
   const patient = current?.role === TenantRole.Patient;
   const [items, setItems] = useState<Invoice[]>([]);
+  const [charging, setCharging] = useState(false);
   const [error, setError] = useState('');
 
-  function load() {
-    (patient ? api.myInvoices() : api.invoices())
+  const load = useCallback(() => {
+    setError('');
+    return (patient ? api.myInvoices() : api.invoices())
       .then(setItems)
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'No se pudieron leer los comprobantes.'));
-  }
+  }, [patient]);
 
-  useEffect(load, [patient]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   return (
-    <Screen title={patient ? 'Mis comprobantes' : 'Comprobantes'} subtitle={patient ? 'El PDF se descarga desde el portal web.' : undefined}>
+    <Screen title={patient ? 'Mis comprobantes' : 'Comprobantes'}>
       <ErrorText text={error} />
       {items.map((item) => (
         <Card key={item.id}>
@@ -41,6 +45,10 @@ export default function Comprobantes() {
           <Text style={{ fontFamily: type.sans, color: colors.ink }}>
             {invoiceStatusLabels[item.status]} · {fechaCorta(item.appointmentStart)} · {number(item)}
           </Text>
+          {(item.fiscalSimulated || !item.number) && <Text style={{ color: colors.ochre }}>
+            {item.fiscalSimulated ? 'Simulación de demostración' : 'Comprobante interno'} · Sin validez fiscal
+          </Text>}
+          <Download label="Descargar PDF" name="comprobante" path={`/api/comprobantes/${item.id}/pdf`} />
           {item.insurerAmount ? (
             <Text style={{ fontFamily: type.sans, color: colors.ink }}>
               Cubre {item.insurer}: {money.format(item.insurerAmount)} · a cargo del paciente {money.format(item.patientAmount)}
@@ -61,10 +69,14 @@ export default function Comprobantes() {
                 .map((method) => (
                 <Button
                   key={method}
+                  disabled={charging}
                   label={`Cobrar saldo · ${paymentMethodLabels[method]}`}
                   tone="ghost"
                   onPress={() => {
-                    api.pay(item.id, method).then(load).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'No se pudo cobrar.'));
+                    setCharging(true);
+                    api.pay(item.id, method).then(load)
+                      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'No se pudo cobrar.'))
+                      .finally(() => setCharging(false));
                   }}
                 />
               ))

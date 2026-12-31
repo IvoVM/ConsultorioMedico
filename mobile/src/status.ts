@@ -79,3 +79,20 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   [PaymentMethod.Transfer]: 'Transferencia',
   [PaymentMethod.Card]: 'Tarjeta',
 };
+
+export enum ConsentKind {
+  PrivacyNotice = 'PrivacyNotice',
+  EmergencyContact = 'EmergencyContact',
+}
+
+export enum ConsentChannel {
+  OnlineRequest = 'OnlineRequest',
+  SignUp = 'SignUp',
+  FrontDesk = 'FrontDesk',
+  Account = 'Account',
+}
+
+export enum ClinicalAccessAction {
+  View = 'View', Copy = 'Copy', Sign = 'Sign', Amend = 'Amend', Attachment = 'Attachment',
+  Emergency = 'Emergency', OpenHistory = 'OpenHistory', EndTreatment = 'EndTreatment',
+}
