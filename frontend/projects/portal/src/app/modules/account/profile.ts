@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ClinicService, PrivacyNoticeDto, AuthService, RegistrationCodeDto, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
+import { PrivacyOrigin, ClinicService, PrivacyNoticeDto, AuthService, RegistrationCodeDto, PatientProfileDto, TenantRole, clinicaSession, errorMessage } from 'sdk';
 import { AuthLabel, ToastService, UiAvatar, UiIcon, UiButton, UiField, UiConsent, UiPhoneField, UiSkeleton, formatPhone } from 'ui';
 import { OwnProfile } from './own-profile';
 import { firstValueFrom } from 'rxjs';
@@ -31,6 +31,8 @@ export class ProfilePage {
   code = '';
   readonly emailChallenge = signal<RegistrationCodeDto | null>(null);
   readonly emailError = signal('');
+  private originalPermission = false;
+  private originalPhone = '';
   readonly whatsApp = signal(false);
 
   readonly notice = signal<PrivacyNoticeDto | null>(null);
@@ -87,8 +89,9 @@ export class ProfilePage {
         firstName: this.firstName.trim(),
         lastName: this.lastName.trim(),
         phone: phone ?? '',
-        whatsAppAccepted: this.patient && this.notice()?.whatsAppReady ? this.whatsApp() : undefined,
-        privacyVersion: this.notice()?.version,
+        whatsAppAccepted: this.patient && this.notice()?.whatsAppReady &&
+          (this.whatsApp() !== this.originalPermission || phone !== this.originalPhone) ? this.whatsApp() : undefined,
+        privacyVersion: this.notice()?.version, origin: PrivacyOrigin.Web,
         photo: this.photo() === this.profile.photo() ? undefined : this.photo() ?? '',
       }));
       this.profile.photo.set(profile.photo ?? null);
@@ -149,5 +152,7 @@ export class ProfilePage {
     this.verifiedEmail = profile.verifiedEmail ?? '';
     this.whatsApp.set(profile.whatsAppAccepted ?? false);
     this.phone = formatPhone(profile.phone) ?? profile.phone;
+    this.originalPermission = this.whatsApp();
+    this.originalPhone = this.phone;
   }
 }

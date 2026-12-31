@@ -6,7 +6,6 @@ import { colors, type } from './theme';
 export const patientConsentLabel = 'Leí el aviso de privacidad y acepto que el consultorio use mis datos para darme turnos y atenderme.';
 export const staffConsentLabel = 'Le conté al paciente el aviso de privacidad y aceptó que carguemos sus datos.';
 
-// Loads the clinic's privacy notice; its version is what the person agrees to.
 export function usePrivacyNotice(onError?: (message: string) => void) {
   const [notice, setNotice] = useState<PrivacyNotice | null>(null);
   useEffect(() => {
@@ -82,6 +81,21 @@ export function PrivacyInfo({ notice, linkOnly = false }: { notice: PrivacyNotic
       </Modal>
     </View>
   );
+}
+
+export function Terms({ notice }: { notice: PrivacyNotice | null }) {
+  const [reading, setReading] = useState(false);
+  return <>
+    <Text accessibilityRole="link" style={styles.link} disabled={!notice} onPress={() => setReading(true)}>Leer los términos y condiciones de uso</Text>
+    <Modal visible={reading && !!notice} animationType="slide" onRequestClose={() => setReading(false)}>
+      <ScrollView contentContainerStyle={styles.sheet}>
+        <Text style={styles.title}>Términos y condiciones</Text>
+        <Text style={styles.text}>{notice?.terms}</Text>
+        <Text style={styles.version}>{notice?.clinic} · versión {notice?.termsVersion}</Text>
+        <Text accessibilityRole="button" style={styles.link} onPress={() => setReading(false)}>Cerrar</Text>
+      </ScrollView>
+    </Modal>
+  </>;
 }
 
 const styles = StyleSheet.create({

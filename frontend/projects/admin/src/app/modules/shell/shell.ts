@@ -65,6 +65,7 @@ export class ShellPage {
           { label: 'Usuarios', path: '/configuracion/usuarios', icon: 'manage_accounts' },
         ],
       },
+      { label: 'Privacidad', path: '/privacidad', icon: 'policy' },
       { label: 'Auditoría', path: '/auditoria', icon: 'policy' },
       { label: 'Configuración', path: '/configuracion', exact: true, icon: 'settings' },
     ];

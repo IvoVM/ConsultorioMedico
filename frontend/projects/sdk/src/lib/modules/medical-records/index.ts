@@ -2,4 +2,5 @@
 export { MedicalRecordsService } from './medical-records.service';
 export * from './models/medical-record-dto';
 export * from './models/medical-record-page-dto';
+export * from './models/correct-identity-command';
 export * from './models/save-medical-record-command';

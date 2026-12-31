@@ -12,4 +12,6 @@ export interface PrivacyNoticeDto {
   version: string;
   clinic: string;
   sections: PrivacySectionDto[];
+  terms: string;
+  termsVersion: string;
 }

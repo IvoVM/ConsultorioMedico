@@ -261,7 +261,8 @@ public static class DependencyInjection
                     Has("WhatsApp:AccountSid", "WhatsApp:ApiKeySid", "WhatsApp:ApiKeySecret", "WhatsApp:From",
                         "WhatsApp:ConfirmationSid", "WhatsApp:ReminderSid"),
                 configuration["Privacy:EmailProcessingCountries"]?.Trim(),
-                configuration["Privacy:WhatsAppProcessingCountries"]?.Trim());
+                configuration["Privacy:WhatsAppProcessingCountries"]?.Trim(),
+                configuration["Privacy:TermsText"]?.Trim());
         });
         services.AddScoped<IEmailCodes, EmailCodes>();
         services.AddScoped<IRegistrationSms, RegistrationSms>();
@@ -291,6 +292,10 @@ public static class DependencyInjection
         services.AddScoped<IBillingStore, BillingStore>();
         services.AddScoped<IAuditStore, AuditStore>();
         services.AddScoped<IConsentStore, ConsentStore>();
+        services.AddSingleton(new PrivacySchedule(
+            configuration.GetSection("Privacy:Holidays").Get<DateOnly[]>() ?? [],
+            configuration.GetValue<int?>("Privacy:WhatsAppHistoryDays"),
+            configuration.GetValue<int?>("Privacy:ResolvedRequestDays")));
         services.AddScoped<IClinicSettingsStore, ClinicSettingsStore>();
         // Made-up CAEs and settlements are for the demo only; a real clinic gets none until the real services exist.
         if (string.Equals(configuration["Clinic:Slug"]?.Trim(), ClinicSeeder.DemoSlug, StringComparison.OrdinalIgnoreCase))

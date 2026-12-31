@@ -7,7 +7,7 @@ public enum SmsConsentSource { Web, Mobile }
 
 public record PhonePrivacySettings(string? ControllerName, string? ControllerAddress, string? SmsProcessingCountries, bool SmsSimulated,
     bool SmsEnabled, bool EmailSimulated, bool EmailConfigured, bool WhatsAppSimulated, bool WhatsAppConfigured,
-    string? EmailProcessingCountries, string? WhatsAppProcessingCountries)
+    string? EmailProcessingCountries, string? WhatsAppProcessingCountries, string? TermsText = null)
 {
     // Reconfirm if the responsible party, processing countries or delivery mode changes.
     public string WhatsAppNoticeVersion(ClinicaSaaS.Domain.ClinicSettings clinic) =>

@@ -1,8 +1,9 @@
+import { PrivacyOrigin } from '../../src/privacy';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image, Text } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AuthLabel } from '../../src/status';
 import { api, type RegistrationCode } from '../../src/api';
 import { Consent, PhoneHint, PrivacyInfo, usePrivacyNotice } from '../../src/consent';
@@ -24,6 +25,7 @@ export default function Perfil() {
   const [code, setCode] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [initial, setInitial] = useState({ phone: '', accepted: false });
   const [whatsApp, setWhatsApp] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -58,16 +60,19 @@ export default function Perfil() {
     } finally { setSaving(false); }
   }
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
     let alive = true;
     api.profile()
       .then((profile) => {
         if (!alive) return;
+        setPhotoChanged(false);
         setPhoto(profile.photo ?? '');
         setFirstName(profile.firstName);
         setLastName(profile.lastName);
         setDocumentNumber(profile.documentNumber);
         setWhatsApp(profile.whatsAppAccepted);
+        setInitial({ phone: formatPhone(profile.phone) ?? profile.phone, accepted: profile.whatsAppAccepted });
         setVerifiedEmail(profile.verifiedEmail ?? '');
         setPhone(formatPhone(profile.phone) ?? profile.phone);
       })
@@ -80,7 +85,7 @@ export default function Perfil() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, []));
 
   async function verifyEmail() {
     if (!notice || saving) return;
@@ -116,13 +121,15 @@ export default function Perfil() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phone: formatted ?? phone,
-        whatsAppAccepted: patient && notice?.whatsAppReady ? whatsApp : undefined,
-        privacyVersion: notice?.version,
+        whatsAppAccepted: patient && notice?.whatsAppReady &&
+          (whatsApp !== initial.accepted || (formatted ?? phone) !== initial.phone) ? whatsApp : undefined,
+        privacyVersion: notice?.version, origin: PrivacyOrigin.Mobile,
       });
       setFirstName(profile.firstName);
       setLastName(profile.lastName);
       setDocumentNumber(profile.documentNumber);
       setWhatsApp(profile.whatsAppAccepted);
+      setInitial({ phone: formatPhone(profile.phone) ?? profile.phone, accepted: profile.whatsAppAccepted });
       setVerifiedEmail(profile.verifiedEmail ?? '');
       setPhone(formatPhone(profile.phone) ?? profile.phone);
       setPhotoChanged(false);

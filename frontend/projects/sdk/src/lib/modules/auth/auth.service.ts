@@ -7,15 +7,21 @@ import type { ChangePasswordCommand } from './models/change-password-command';
 import type { CloseAccountCommand } from './models/close-account-command';
 import type { ConfirmEmailCommand } from './models/confirm-email-command';
 import type { LoginCommand } from './models/login-command';
+import type { NewPrivacyRequest } from './models/new-privacy-request';
 import type { PatientProfileDto } from './models/patient-profile-dto';
 import type { PrivacyCenterDto } from './models/privacy-center-dto';
+import type { PrivacyDeskDto } from './models/privacy-desk-dto';
+import type { PrivacyNoticeDto } from '../clinic/models/privacy-notice-dto';
 import type { RecoverPasswordCommand } from './models/recover-password-command';
 import type { RegisterPatientCommand } from './models/register-patient-command';
 import type { RegistrationCodeDto } from './models/registration-code-dto';
 import type { RequestRecoveryCommand } from './models/request-recovery-command';
+import type { ReviewPrivacyRequest } from './models/review-privacy-request';
+import type { ReviewRetention } from './models/review-retention';
 import type { SendRegistrationCodeCommand } from './models/send-registration-code-command';
 import type { TokenDto } from './models/token-dto';
 import type { UpdatePatientProfileCommand } from './models/update-patient-profile-command';
+import type { WithdrawWhatsAppCommand } from './models/withdraw-whats-app-command';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService extends ApiClient {
@@ -33,6 +39,38 @@ export class AuthService extends ApiClient {
 
   closeAccount(body: CloseAccountCommand) {
     return this.http.post<void>(`${this.base}/api/cuenta/privacidad/cerrar-cuenta`, body);
+  }
+
+  withdrawWhatsApp(body: WithdrawWhatsAppCommand) {
+    return this.http.post<PrivacyCenterDto>(`${this.base}/api/cuenta/privacidad/retirar-whatsapp`, body);
+  }
+
+  privacyRequest(body: NewPrivacyRequest) {
+    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/solicitudes`, body);
+  }
+
+  privacyEdition(version: string) {
+    return this.http.get<PrivacyNoticeDto>(`${this.base}/api/cuenta/privacidad/versiones/${version}`);
+  }
+
+  privacyDesk() {
+    return this.http.get<PrivacyDeskDto>(`${this.base}/api/cuenta/privacidad/gestion`);
+  }
+
+  deskEdition(version: string) {
+    return this.http.get<PrivacyNoticeDto>(`${this.base}/api/cuenta/privacidad/gestion/versiones/${version}`);
+  }
+
+  deskRequest(body: NewPrivacyRequest) {
+    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/gestion/solicitudes`, body);
+  }
+
+  reviewPrivacyRequest(body: ReviewPrivacyRequest) {
+    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/gestion/resolver`, body);
+  }
+
+  reviewRetention(body: ReviewRetention) {
+    return this.http.post<void>(`${this.base}/api/cuenta/privacidad/gestion/conservacion`, body);
   }
 
   login(body: LoginCommand) {

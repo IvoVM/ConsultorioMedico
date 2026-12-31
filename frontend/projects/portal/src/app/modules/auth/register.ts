@@ -1,15 +1,15 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, VerificationChannel, SmsConsentSource, clinicaSession, errorMessage } from 'sdk';
-import { AuthLabel, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules, formatPhone, passwordIssue } from 'ui';
+import { PrivacyOrigin, AuthService, ClinicService, PrivacyNoticeDto, RegistrationCodeDto, VerificationChannel, SmsConsentSource, clinicaSession, errorMessage } from 'sdk';
+import { AuthLabel, UiLegalText, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules, formatPhone, passwordIssue } from 'ui';
 import { firstValueFrom } from 'rxjs';
 import { readClinicName } from './clinic-name';
 import { AppRoute } from '../../app.routes.enum';
 import { AuthDraft, AuthFrom } from './auth-from';
 
 @Component({
-  imports: [FormsModule, RouterLink, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules],
+  imports: [FormsModule, RouterLink, UiLegalText, UiAuthFrame, UiButton, UiConsent, UiField, UiPhoneField, UiPassword, UiPasswordRules],
   templateUrl: './register.html',
 })
 export class RegisterPage {
@@ -38,7 +38,8 @@ export class RegisterPage {
   readonly error = signal('');
   readonly loading = signal(false);
   readonly notice = signal<PrivacyNoticeDto | null>(null);
-  readonly accepted = signal(false);
+  readonly whatsApp = signal(false);
+  readonly termsAccepted = signal(false);
   readonly smsAccepted = signal(false);
   readonly challenge = signal<RegistrationCodeDto | null>(null);
   readonly remaining = signal(0);
@@ -70,6 +71,8 @@ export class RegisterPage {
   }
 
   editDetails() {
+    this.whatsApp.set(false);
+    this.termsAccepted.set(false);
     this.error.set('');
     this.smsAccepted.set(false);
     this.challenge.set(null);
@@ -99,7 +102,7 @@ export class RegisterPage {
     if (!this.firstName.trim() || !this.lastName.trim()) return this.error.set('Completá tu nombre y apellido.');
     if (this.documentNumber.length < 6 || this.documentNumber.length > 20) return this.error.set('Revisá el documento.');
     if (!phone) return this.error.set('Ingresá un celular válido con código de área.');
-    if (!notice || !this.accepted()) return this.error.set('Leé y aceptá el aviso de privacidad para continuar.');
+    if (!notice || !this.termsAccepted()) return this.error.set('Leé y aceptá los términos y condiciones para continuar.');
 
     if (this.useSms ? !notice.smsNoticeReady : !notice.emailReady) return this.error.set(AuthLabel.RegistrationUnavailable);
     const smsAccepted = this.smsAccepted();
@@ -126,8 +129,8 @@ export class RegisterPage {
 
   async register() {
     const challenge = this.challenge();
-    const version = this.notice()?.version;
-    if (this.loading() || !challenge || !version || !this.accepted()) return;
+    const notice = this.notice();
+    if (this.loading() || !challenge || !notice || !this.termsAccepted()) return;
     this.error.set('');
     if (!/^[0-9]{6}$/.test(this.code)) return this.error.set('Ingresá los seis dígitos del código.');
     const issue = passwordIssue(this.password);
@@ -141,7 +144,9 @@ export class RegisterPage {
         lastName: this.lastName.trim(),
         documentNumber: this.documentNumber,
         phone: this.phone,
-        privacyVersion: version,
+        privacyVersion: notice.version, origin: PrivacyOrigin.Web,
+        termsVersion: notice.termsVersion, termsAccepted: this.termsAccepted(),
+        whatsAppAccepted: notice.whatsAppReady && this.whatsApp(),
         challengeId: challenge.challengeId,
         code: this.code,
       }));

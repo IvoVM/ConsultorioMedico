@@ -53,7 +53,7 @@
           <ui-field label="Documento">
             <input name="username" [(ngModel)]="documentNumber" required maxlength="20" autocomplete="username" inputmode="numeric" autocapitalize="none" spellcheck="false" />
           </ui-field>
-          <ui-phone-field [phone]="phone" (phoneChange)="phone = $event; smsAccepted.set(false)" [registration]="true" />
+          <ui-phone-field [phone]="phone" (phoneChange)="phone = $event; whatsApp.set(false); smsAccepted.set(false)" [registration]="true" />
           @if (notice()?.emailReady && notice()?.smsNoticeReady) {
             <div class="col-span-full flex gap-5" role="group" aria-label="Cómo recibir el código">
               <label><input type="radio" name="channel" [value]="false" [(ngModel)]="useSms" (change)="smsAccepted.set(false)" /> Correo electrónico</label>
@@ -68,7 +68,15 @@
           } @else {
             <p class="col-span-full">{{ label.SmsOnly }}</p>
           }
-          <ui-consent class="col-span-full" [notice]="notice()" [hideLink]="true" [(accepted)]="accepted" />
+          <div class="col-span-full grid gap-2">
+            <ui-legal-text [notice]="notice()" />
+            <ui-consent [notice]="notice()" [hideLink]="true" label="Acepto los términos y condiciones de uso." [(accepted)]="termsAccepted" />
+            @if (notice(); as doc) {
+              @if (doc.whatsAppReady) {
+                <ui-consent [notice]="doc" [hideLink]="true" [label]="'Opcional · ' + doc.whatsAppConsentText" [(accepted)]="whatsApp" />
+              }
+            }
+          </div>
           @if (useSms && notice(); as current) {
             <ui-consent class="col-span-full" [notice]="current" [hideLink]="true" [label]="current.smsConsentText" [(accepted)]="smsAccepted" />
           }

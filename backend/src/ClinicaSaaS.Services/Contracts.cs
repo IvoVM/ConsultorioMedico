@@ -17,14 +17,24 @@ public record TenantAccount(
 public record ClinicDto(string Slug, string Name, bool BillingEnabled, bool FiscalEnabled, bool SetupRequired);
 // FiscalAvailable: ARCA is connected (or simulated in the demo), so electronic invoicing can be turned on.
 public record ClinicSettingsDto(string Name, bool BillingEnabled, bool AutoInvoice, bool FiscalEnabled, string? TaxId, TaxCondition? TaxCondition, int? PointOfSale, bool AutoAuthorize, int? MaxOverbooksPerDay, string? PrivacyContact, bool FiscalAvailable);
-// The privacy notice a person reads before giving their data; its version is what they agree to.
+// The edition shown before collecting data identifies the notice and the separate terms.
 public record PrivacyNoticeDto(string Version, string Clinic, IReadOnlyList<PrivacySectionDto> Sections,
-    string PhoneSummary, string SmsConsentText, string SmsNoticeId, bool SmsNoticeReady, bool EmailReady, bool WhatsAppReady, string WhatsAppConsentText);
+    string PhoneSummary, string SmsConsentText, string SmsNoticeId, bool SmsNoticeReady, bool EmailReady, bool WhatsAppReady, string WhatsAppConsentText, string Terms, string TermsVersion);
 public record PrivacySectionDto(string Title, string Body);
-// What the patient agreed to, and whether that covers the notice in force today.
-public record PrivacyCenterDto(string NoticeVersion, bool AcceptedCurrent, IReadOnlyList<ConsentDto> Consents);
+public record WithdrawWhatsAppCommand(PrivacyOrigin Origin);
+public record PrivacyCenterDto(string NoticeVersion, bool AcceptedCurrent, IReadOnlyList<ConsentDto> Consents,
+    IReadOnlyList<PrivacyEventDto> Events, IReadOnlyList<PrivacyRequestDto> Requests, bool WhatsAppActive);
 public record ConsentDto(ConsentKind Kind, ConsentChannel Channel, string NoticeVersion, DateTimeOffset At);
-public record AcceptPrivacyCommand(string? PrivacyVersion);
+public record AcceptPrivacyCommand(string? PrivacyVersion, string? TermsVersion = null, bool TermsAccepted = false, PrivacyOrigin? Origin = null);
+public record PrivacyEventDto(PrivacyAction Action, string Version, PrivacyOrigin Origin, DateTimeOffset At, string? LastDigits);
+public record PrivacyRequestDto(Guid Id, PrivacyRequestKind Kind, PrivacyRequestState State, PrivacyOrigin Origin,
+    string Applicant, string Detail, DateTimeOffset SubmittedAt, DateOnly Due, bool Overdue, string? Response, DateTimeOffset? AnsweredAt, Guid? LinkedPatientId);
+public record NewPrivacyRequest(PrivacyRequestKind Kind, string Detail, PrivacyOrigin Origin, string? Applicant = null, DateOnly? Received = null);
+public record ReviewPrivacyRequest(Guid Id, PrivacyRequestState State, bool IdentityVerified, string? Response);
+public record EditionDto(string Version, DateTimeOffset ArchivedAt);
+public record RetentionDto(RetentionArea Area, string Policy, DateOnly? NextReview, string? Evidence, bool Due);
+public record ReviewRetention(RetentionArea Area, string Evidence, DateOnly NextReview);
+public record PrivacyDeskDto(IReadOnlyList<PrivacyRequestDto> Requests, IReadOnlyList<EditionDto> Editions, IReadOnlyList<RetentionDto> Retention);
 public record CloseAccountCommand(string Password);
 public record SaveClinicSettingsCommand(
     string? Name,
@@ -41,7 +51,7 @@ public record SaveClinicSettingsCommand(
 public record LoginCommand(string DocumentNumber, string Password, LoginAccount? Account = null);
 public record ChangePasswordCommand(string Password);
 public record PatientProfileDto(string FirstName, string LastName, string DocumentNumber, string Phone, byte[]? Photo, bool WhatsAppAccepted = false, string? VerifiedEmail = null);
-public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone, byte[]? Photo = null, bool? WhatsAppAccepted = null, string? PrivacyVersion = null);
+public record UpdatePatientProfileCommand(string FirstName, string LastName, string Phone, byte[]? Photo = null, bool? WhatsAppAccepted = null, string? PrivacyVersion = null, PrivacyOrigin? Origin = null);
 public record TokenDto(string Token, string Email, string Name, string Role, string? TenantSlug, bool MustChangePassword);
 
 public record IssuedSession(TokenDto Access, string RefreshToken, DateTimeOffset RefreshExpires);
@@ -64,7 +74,8 @@ public record RegisterPatientCommand(
     string Phone,
     Guid ChallengeId,
     string Code,
-    string? PrivacyVersion = null, string? Email = null, VerificationChannel Channel = VerificationChannel.Email);
+    string? PrivacyVersion = null, string? Email = null, VerificationChannel Channel = VerificationChannel.Email,
+    bool TermsAccepted = false, string? TermsVersion = null, bool WhatsAppAccepted = false, PrivacyOrigin? Origin = null);
 
 public record LocationDto(Guid Id, string Name, string Address, bool IsActive);
 public record SaveLocationCommand(string Name, string Address);
@@ -332,6 +343,9 @@ public record MedicalRecordDto(
     DateTimeOffset? UpdatedAt,
     DateTimeOffset? EmergencyContactAgreedAt);
 // EmergencyContactAgreed: the patient confirmed the contact agreed to be called; asked whenever the contact changes.
+public record CorrectIdentityCommand(string OriginalDocument, DateOnly OriginalBirthDate,
+    string DocumentNumber, DateOnly BirthDate, bool IdentityVerified);
+
 public record SaveMedicalRecordCommand(
     string FirstName,
     string LastName,

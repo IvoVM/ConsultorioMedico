@@ -67,10 +67,10 @@ public interface ITenantUserStore
     Task<bool> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);
     Task<TenantAccount> CreateAsync(string email, string password, string firstName, string lastName, TenantRole role, bool mustChangePassword, CancellationToken ct);
     Task SetPendingDocumentAsync(Guid id, string? document, string? phone, CancellationToken ct, bool phoneConfirmed = false, string? verifiedEmail = null);
-    Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null);
+    Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null, PrivacyOrigin? origin = null);
     Task UpdateNameAsync(Guid id, string firstName, string lastName, CancellationToken ct);
     Task UpdateProfileAsync(Guid id, string firstName, string lastName, string email, TenantRole role, CancellationToken ct);
-    Task RevokeWhatsAppAsync(Guid id, CancellationToken ct);
+    Task RevokeWhatsAppAsync(Guid id, CancellationToken ct, PrivacyOrigin? origin = null);
     Task SetVerifiedEmailAsync(Guid id, string email, string? stamp, CancellationToken ct);
     Task SetPasswordAsync(Guid id, string password, CancellationToken ct, string? expectedStamp = null);
     Task SetTemporaryPasswordAsync(Guid id, string password, CancellationToken ct);
@@ -285,6 +285,15 @@ public interface IClinicSettingsStore
 
 public interface IConsentStore
 {
+    IQueryable<LegalEdition> Editions { get; }
+    IQueryable<PrivacyEvent> Events { get; }
+    IQueryable<PrivacyRequest> Requests { get; }
+    IQueryable<RetentionReview> Reviews { get; }
+    Task ArchiveAsync(LegalEdition edition, CancellationToken ct);
+    void Track(PrivacyEvent receipt);
+    void AddRequest(PrivacyRequest request);
+    void AddReview(RetentionReview review);
+    Task<int> PurgeAsync(DateTimeOffset? permissions, DateTimeOffset? requests, CancellationToken ct);
     IQueryable<PrivacyConsent> Consents { get; }
     Task AddAsync(PrivacyConsent consent, CancellationToken ct);
 }

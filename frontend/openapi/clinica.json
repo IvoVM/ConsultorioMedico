@@ -69,6 +69,20 @@
         "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MetricsDto" } } } } }
       }
     },
+    "/api/cuenta/privacidad/retirar-whatsapp": {
+      "post": {
+        "operationId": "withdrawWhatsApp",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WithdrawWhatsAppCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrivacyCenterDto" } } } } }
+      }
+    },
+    "/api/cuenta/privacidad/solicitudes": { "post": {"operationId":"privacyRequest","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NewPrivacyRequest"}}}},"responses":{"204":{}}} },
+    "/api/cuenta/privacidad/versiones/{version}": { "get": {"operationId":"privacyEdition","parameters":[{"in":"path","name":"version","required":true,"schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PrivacyNoticeDto"}}}}}} },
+    "/api/cuenta/privacidad/gestion": { "get": {"operationId":"privacyDesk","responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PrivacyDeskDto"}}}}}} },
+    "/api/cuenta/privacidad/gestion/versiones/{version}": { "get": {"operationId":"deskEdition","parameters":[{"in":"path","name":"version","required":true,"schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PrivacyNoticeDto"}}}}}} },
+    "/api/cuenta/privacidad/gestion/solicitudes": { "post": {"operationId":"deskRequest","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NewPrivacyRequest"}}}},"responses":{"204":{}}} },
+    "/api/cuenta/privacidad/gestion/resolver": { "post": {"operationId":"reviewPrivacyRequest","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewPrivacyRequest"}}}},"responses":{"204":{}}} },
+    "/api/cuenta/privacidad/gestion/conservacion": { "post": {"operationId":"reviewRetention","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewRetention"}}}},"responses":{"204":{}}} },
     "/api/acceso/ingreso": {
       "post": {
         "operationId": "login",
@@ -520,6 +534,14 @@
         "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MedicalRecordDto" } } } } }
       }
     },
+    "/api/historias-medicas/{patientId}/identidad": {
+      "put": {
+        "operationId": "correctIdentity",
+        "parameters": [{ "name": "patientId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CorrectIdentityCommand" } } } },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MedicalRecordDto" } } } } }
+      }
+    },
     "/api/aranceles": {
       "get": {
         "operationId": "fees",
@@ -718,12 +740,26 @@
       "ControllerDetails": { "type": "object", "required": ["clinicName", "name", "taxId", "address", "locality", "province", "email", "revision"], "properties": { "clinicName": { "type": "string" }, "privacyContact": { "type": "string", "nullable": true }, "name": { "type": "string" }, "taxId": { "type": "string" }, "address": { "type": "string" }, "locality": { "type": "string" }, "province": { "type": "string" }, "email": { "type": "string" }, "revision": { "type": "integer" } } },
       "ClinicDto": { "type": "object", "required": ["slug", "name", "billingEnabled", "fiscalEnabled", "setupRequired"], "properties": { "setupRequired": { "type": "boolean" }, "slug": { "type": "string" }, "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" } } },
       "ClinicSettingsDto": { "type": "object", "required": ["name", "billingEnabled", "autoInvoice", "fiscalEnabled", "fiscalAvailable"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true }, "fiscalAvailable": { "type": "boolean" } } },
-      "PrivacyNoticeDto": { "type": "object", "required": ["version", "clinic", "sections", "phoneSummary", "smsConsentText", "smsNoticeId", "smsNoticeReady", "emailReady", "whatsAppReady", "whatsAppConsentText"], "properties": { "emailReady": { "type": "boolean" }, "whatsAppReady": { "type": "boolean" }, "whatsAppConsentText": { "type": "string" }, "smsNoticeReady": { "type": "boolean" }, "phoneSummary": { "type": "string" }, "smsConsentText": { "type": "string" }, "smsNoticeId": { "type": "string" }, "version": { "type": "string" }, "clinic": { "type": "string" }, "sections": { "type": "array", "items": { "$ref": "#/components/schemas/PrivacySectionDto" } } } },
+      "PrivacyAction": {"type":"string","enum":["NoticePresented","TermsAccepted","WhatsAppEnabled","WhatsAppDisabled"]},
+      "PrivacyRequestKind": {"type":"string","enum":["Access","Correction","Update","Erasure","Withdrawal"]},
+      "PrivacyRequestState": {"type":"string","enum":["Pending","Reviewing","Resolved","Rejected"]},
+      "WithdrawWhatsAppCommand": { "type": "object", "required": ["origin"], "properties": { "origin": { "$ref": "#/components/schemas/PrivacyOrigin" } } },
+      "PrivacyOrigin": {"type":"string","enum":["Web","Mobile","Reception","Email","Administration"]},
+      "RetentionArea": {"type":"string","enum":["ClinicalRecords","Invoices","AccessLogs","Backups","Termination","Permissions","RightsRequests"]},
+      "PrivacyEventDto": {"type":"object","properties":{"action":{"$ref":"#/components/schemas/PrivacyAction"},"version":{"type":"string"},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"},"at":{"type":"string"},"lastDigits":{"type":"string","nullable":true}},"required":["action","version","origin","at"]},
+      "PrivacyRequestDto": {"type":"object","properties":{"id":{"type":"string"},"kind":{"$ref":"#/components/schemas/PrivacyRequestKind"},"state":{"$ref":"#/components/schemas/PrivacyRequestState"},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"},"applicant":{"type":"string"},"detail":{"type":"string"},"submittedAt":{"type":"string"},"due":{"type":"string"},"overdue":{"type":"boolean"},"response":{"type":"string","nullable":true},"answeredAt":{"type":"string","nullable":true},"linkedPatientId":{"type":"string","nullable":true}},"required":["id","kind","state","origin","applicant","detail","submittedAt","due","overdue"]},
+      "NewPrivacyRequest": {"type":"object","properties":{"kind":{"$ref":"#/components/schemas/PrivacyRequestKind"},"detail":{"type":"string"},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"},"applicant":{"type":"string","nullable":true},"received":{"type":"string","nullable":true}},"required":["kind","detail","origin"]},
+      "ReviewPrivacyRequest": {"type":"object","properties":{"id":{"type":"string"},"state":{"$ref":"#/components/schemas/PrivacyRequestState"},"identityVerified":{"type":"boolean"},"response":{"type":"string","nullable":true}},"required":["id","state","identityVerified"]},
+      "EditionDto": {"type":"object","properties":{"version":{"type":"string"},"archivedAt":{"type":"string"}},"required":["version","archivedAt"]},
+      "RetentionDto": {"type":"object","properties":{"area":{"$ref":"#/components/schemas/RetentionArea"},"policy":{"type":"string"},"nextReview":{"type":"string","nullable":true},"evidence":{"type":"string","nullable":true},"due":{"type":"boolean"}},"required":["area","policy","due"]},
+      "ReviewRetention": {"type":"object","properties":{"area":{"$ref":"#/components/schemas/RetentionArea"},"evidence":{"type":"string"},"nextReview":{"type":"string"}},"required":["area","evidence","nextReview"]},
+      "PrivacyDeskDto": {"type":"object","properties":{"requests":{"type":"array","items":{"$ref":"#/components/schemas/PrivacyRequestDto"}},"editions":{"type":"array","items":{"$ref":"#/components/schemas/EditionDto"}},"retention":{"type":"array","items":{"$ref":"#/components/schemas/RetentionDto"}}},"required":["requests","editions","retention"]},
+      "PrivacyNoticeDto": {"type":"object","required":["version","clinic","sections","phoneSummary","smsConsentText","smsNoticeId","smsNoticeReady","emailReady","whatsAppReady","whatsAppConsentText","terms","termsVersion"],"properties":{"emailReady":{"type":"boolean"},"whatsAppReady":{"type":"boolean"},"whatsAppConsentText":{"type":"string"},"smsNoticeReady":{"type":"boolean"},"phoneSummary":{"type":"string"},"smsConsentText":{"type":"string"},"smsNoticeId":{"type":"string"},"version":{"type":"string"},"clinic":{"type":"string"},"sections":{"type":"array","items":{"$ref":"#/components/schemas/PrivacySectionDto"}},"terms":{"type":"string"},"termsVersion":{"type":"string"}}},
       "ConsentKind": { "type": "string", "enum": ["PrivacyNotice", "EmergencyContact"] },
       "ConsentChannel": { "type": "string", "enum": ["OnlineRequest", "SignUp", "FrontDesk", "Account"] },
       "ConsentDto": { "type": "object", "required": ["kind", "channel", "noticeVersion", "at"], "properties": { "kind": { "$ref": "#/components/schemas/ConsentKind" }, "channel": { "$ref": "#/components/schemas/ConsentChannel" }, "noticeVersion": { "type": "string" }, "at": { "type": "string" } } },
-      "PrivacyCenterDto": { "type": "object", "required": ["noticeVersion", "acceptedCurrent", "consents"], "properties": { "noticeVersion": { "type": "string" }, "acceptedCurrent": { "type": "boolean" }, "consents": { "type": "array", "items": { "$ref": "#/components/schemas/ConsentDto" } } } },
-      "AcceptPrivacyCommand": { "type": "object", "properties": { "privacyVersion": { "type": "string", "nullable": true } } },
+      "PrivacyCenterDto": {"type":"object","required":["noticeVersion","acceptedCurrent","consents","events","requests","whatsAppActive"],"properties":{"noticeVersion":{"type":"string"},"acceptedCurrent":{"type":"boolean"},"consents":{"type":"array","items":{"$ref":"#/components/schemas/ConsentDto"}},"events":{"type":"array","items":{"$ref":"#/components/schemas/PrivacyEventDto"}},"requests":{"type":"array","items":{"$ref":"#/components/schemas/PrivacyRequestDto"}},"whatsAppActive":{"type":"boolean"}}},
+      "AcceptPrivacyCommand": {"type":"object","properties":{"privacyVersion":{"type":"string","nullable":true},"termsVersion":{"type":"string"},"termsAccepted":{"type":"boolean"},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"}},"required":["termsVersion","termsAccepted","origin"]},
       "CloseAccountCommand": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string" } } },
       "PrivacySectionDto": { "type": "object", "required": ["title", "body"], "properties": { "title": { "type": "string" }, "body": { "type": "string" } } },
       "SaveClinicSettingsCommand": { "type": "object", "required": ["billingEnabled", "autoInvoice"], "properties": { "name": { "type": "string" }, "billingEnabled": { "type": "boolean" }, "autoInvoice": { "type": "boolean" }, "fiscalEnabled": { "type": "boolean" }, "taxId": { "type": "string", "nullable": true }, "taxCondition": { "allOf": [{ "$ref": "#/components/schemas/TaxCondition" }], "nullable": true }, "pointOfSale": { "type": "integer", "nullable": true }, "autoAuthorize": { "type": "boolean" }, "maxOverbooksPerDay": { "type": "integer", "nullable": true }, "privacyContact": { "type": "string", "nullable": true } } },
@@ -731,7 +767,7 @@
       "LoginAccount": { "type": "string", "enum": ["Staff", "Patient"] },
       "ChangePasswordCommand": { "type": "object", "required": ["password"], "properties": { "password": { "type": "string" } } },
       "PatientProfileDto": { "type": "object", "required": ["firstName", "lastName", "documentNumber", "phone"], "properties": { "whatsAppAccepted": { "type": "boolean" }, "verifiedEmail": { "type": "string", "nullable": true }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
-      "UpdatePatientProfileCommand": { "type": "object", "required": ["firstName", "lastName", "phone"], "properties": { "whatsAppAccepted": { "type": "boolean" }, "privacyVersion": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "phone": { "type": "string" }, "photo": { "type": "string", "nullable": true } } },
+      "UpdatePatientProfileCommand": {"type":"object","required":["firstName","lastName","phone"],"properties":{"whatsAppAccepted":{"type":"boolean"},"privacyVersion":{"type":"string"},"firstName":{"type":"string"},"lastName":{"type":"string"},"phone":{"type":"string"},"photo":{"type":"string","nullable":true},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"}}},
       "TokenDto": { "type": "object", "required": ["token", "email", "name", "role", "mustChangePassword"], "properties": { "token": { "type": "string" }, "email": { "type": "string" }, "name": { "type": "string" }, "role": { "type": "string" }, "tenantSlug": { "type": "string", "nullable": true }, "mustChangePassword": { "type": "boolean" } } },
       "VerificationChannel": { "type": "string", "enum": ["Email", "Sms"] },
       "AddEmailCommand": { "type": "object", "required": ["email", "password", "privacyVersion"], "properties": { "email": { "type": "string" }, "password": { "type": "string" }, "privacyVersion": { "type": "string" } } },
@@ -741,7 +777,7 @@
       "SmsConsentSource": { "type": "string", "enum": ["Web", "Mobile"] },
       "SendRegistrationCodeCommand": { "type": "object", "required": ["channel", "documentNumber", "phone", "privacyVersion", "smsAccepted", "source", "smsNoticeId"], "properties": { "channel": { "$ref": "#/components/schemas/VerificationChannel" }, "email": { "type": "string" }, "smsAccepted": { "type": "boolean" }, "source": { "$ref": "#/components/schemas/SmsConsentSource" }, "smsNoticeId": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "privacyVersion": { "type": "string" } } },
       "RegistrationCodeDto": { "type": "object", "required": ["challengeId", "resendAfterSeconds", "simulated"], "properties": { "challengeId": { "type": "string", "format": "uuid" }, "resendAfterSeconds": { "type": "integer" }, "simulated": { "type": "boolean" } } },
-      "RegisterPatientCommand": { "type": "object", "required": ["channel", "password", "firstName", "lastName", "documentNumber", "phone", "challengeId", "code", "privacyVersion"], "properties": { "channel": { "$ref": "#/components/schemas/VerificationChannel" }, "email": { "type": "string" }, "password": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "documentNumber": { "type": "string" }, "phone": { "type": "string" }, "challengeId": { "type": "string", "format": "uuid" }, "code": { "type": "string" }, "privacyVersion": { "type": "string" } } },
+      "RegisterPatientCommand": {"type":"object","required":["channel","password","firstName","lastName","documentNumber","phone","challengeId","code","privacyVersion","termsVersion","termsAccepted","origin"],"properties":{"channel":{"$ref":"#/components/schemas/VerificationChannel"},"email":{"type":"string"},"password":{"type":"string"},"firstName":{"type":"string"},"lastName":{"type":"string"},"documentNumber":{"type":"string"},"phone":{"type":"string"},"challengeId":{"type":"string","format":"uuid"},"code":{"type":"string"},"privacyVersion":{"type":"string"},"termsVersion":{"type":"string"},"termsAccepted":{"type":"boolean"},"origin":{"$ref":"#/components/schemas/PrivacyOrigin"},"whatsAppAccepted":{"type":"boolean"}}},
       "LocationDto": { "type": "object", "required": ["id", "name", "address", "isActive"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "address": { "type": "string" }, "isActive": { "type": "boolean" } } },
       "SaveLocationCommand": { "type": "object", "required": ["name", "address"], "properties": { "name": { "type": "string" }, "address": { "type": "string" } } },
       "MedicalServiceDto": { "type": "object", "required": ["id", "locationId", "name"], "properties": { "id": { "type": "string" }, "locationId": { "type": "string" }, "name": { "type": "string" } } },
@@ -865,6 +901,14 @@
           "emergencyPhone": { "type": "string", "nullable": true },
           "updatedAt": { "type": "string", "nullable": true },
           "emergencyContactAgreedAt": { "type": "string", "nullable": true }
+        }
+      },
+      "CorrectIdentityCommand": {
+        "type": "object",
+        "required": ["originalDocument", "originalBirthDate", "documentNumber", "birthDate", "identityVerified"],
+        "properties": {
+          "originalDocument": { "type": "string" }, "originalBirthDate": { "type": "string" },
+          "documentNumber": { "type": "string" }, "birthDate": { "type": "string" }, "identityVerified": { "type": "boolean" }
         }
       },
       "SaveMedicalRecordCommand": {

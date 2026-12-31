@@ -20,7 +20,7 @@ export default function Mas() {
     <Screen title={current?.name ?? 'Más'} subtitle="Herramientas y opciones de tu cuenta">
       {link('perfil', 'Mi perfil', 'Foto y datos de contacto')}
       {patient && link('turnos', 'Mis turnos', 'Solicitudes, próximos turnos y cancelados')}
-      {patient && link('privacidad', 'Privacidad', 'Aceptaciones, descarga de datos y cierre de cuenta')}
+      {patient && link('privacidad', 'Privacidad', 'Permisos, solicitudes, datos y cierre de cuenta')}
       {doctor && link('medico', 'Atención')}
       {doctor && link('firma', 'Firma y sello')}
       {(patient || doctor) && link('historia', 'Historia clínica')}
@@ -36,6 +36,7 @@ export default function Mas() {
         {link('empleados', 'Empleados')}
         {link('agendas', 'Agendas')}
         {link('aranceles', 'Aranceles')}
+        {link('gestion-privacidad', 'Gestión de privacidad', 'Solicitudes, versiones y conservación')}
         {link('auditoria', 'Auditoría')}
       </>}
       <Button label="Cerrar sesión" tone="ghost" onPress={logout} />

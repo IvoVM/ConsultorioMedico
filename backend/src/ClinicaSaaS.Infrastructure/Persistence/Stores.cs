@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClinicaSaaS.Infrastructure.Persistence;
 
-public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings settings, TimeProvider clock, IClinicSettingsStore clinic) : ITenantUserStore
+public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings settings, TimeProvider clock, IClinicSettingsStore clinic, PrivacyService privacy, IConsentStore consents) : ITenantUserStore
 {
     public IQueryable<TenantUser> Users => users.Users.AsNoTracking();
 
@@ -58,7 +58,7 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
             throw new ConflictException("No se pudo actualizar la vinculación de la cuenta.");
     }
 
-    public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null)
+    public async Task UpdateOwnProfileAsync(Guid id, string firstName, string lastName, string? staffPhone, byte[]? photo, CancellationToken ct, bool? whatsApp = null, string? contact = null, PrivacyOrigin? origin = null)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Usuario no encontrado.");
         if (user.Role != TenantRole.Patient || user.PendingDocument is not null)
@@ -71,12 +71,14 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
             var version = settings.WhatsAppNoticeVersion(await clinic.GetAsync(ct));
             if (whatsApp == true && (user.WhatsAppPhone != contact || user.WhatsAppNoticeVersion != version))
             {
+                await ClearWhatsAppAsync(user, ct, origin);
                 user.WhatsAppPhone = contact;
                 user.WhatsAppAcceptedAt = clock.GetUtcNow();
                 user.WhatsAppNoticeVersion = version;
+                await TrackPermissionAsync(user, PrivacyAction.WhatsAppEnabled, origin, ct);
             }
             else if (whatsApp == false || user.WhatsAppPhone != contact)
-                ClearWhatsApp(user);
+                await ClearWhatsAppAsync(user, ct, origin);
         }
         // A client that omits the photo keeps it. An empty value explicitly clears it.
         if (photo is not null)
@@ -90,17 +92,31 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
         await SaveNameAsync(user, firstName, lastName);
     }
 
-    public async Task RevokeWhatsAppAsync(Guid id, CancellationToken ct)
+    public async Task RevokeWhatsAppAsync(Guid id, CancellationToken ct, PrivacyOrigin? origin = null)
     {
         var user = await users.FindByIdAsync(id.ToString());
         if (user?.WhatsAppPhone == null) return;
-        ClearWhatsApp(user);
+        await ClearWhatsAppAsync(user, ct, origin);
         if (!(await users.UpdateAsync(user)).Succeeded)
             throw new ConflictException("La cuenta cambió. Volvé a abrir la ficha.");
     }
 
-    private static void ClearWhatsApp(TenantUser user)
+    private async Task TrackPermissionAsync(TenantUser user, PrivacyAction action, PrivacyOrigin? origin, CancellationToken ct)
     {
+        var number = user.WhatsAppPhone?.Replace(" ", "");
+        consents.Track(new PrivacyEvent
+        {
+            Id = Guid.NewGuid(), UserId = user.Id, Action = action, Origin = origin ?? PrivacyOrigin.Administration,
+            Version = await privacy.VersionAsync(ct),
+            LastDigits = number is { Length: >= 4 } ? number[^4..] : null,
+            At = action == PrivacyAction.WhatsAppEnabled ? user.WhatsAppAcceptedAt!.Value : clock.GetUtcNow()
+        });
+    }
+
+    private async Task ClearWhatsAppAsync(TenantUser user, CancellationToken ct, PrivacyOrigin? origin = null)
+    {
+        if (user.WhatsAppPhone != null)
+            await TrackPermissionAsync(user, PrivacyAction.WhatsAppDisabled, origin, ct);
         user.WhatsAppPhone = null;
         user.WhatsAppAcceptedAt = null;
         user.WhatsAppNoticeVersion = null;
@@ -170,7 +186,7 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
         user.Email = user.UserName = $"suspendida.{id:N}@pacientes.local";
         user.PendingDocument = null;
         user.VerifiedEmail = null;
-        ClearWhatsApp(user);
+        await ClearWhatsAppAsync(user, ct);
         user.PasswordHash = null;
         user.LockoutEnabled = true;
         user.LockoutEnd = DateTimeOffset.MaxValue;
@@ -193,7 +209,7 @@ public class TenantUserStore(UserManager<TenantUser> users, PhonePrivacySettings
         user.PhoneNumberConfirmed = false;
         user.ProfilePhoto = null;
         user.VerifiedEmail = null;
-        ClearWhatsApp(user);
+        await ClearWhatsAppAsync(user, ct);
         user.PasswordHash = null;
         user.LockoutEnabled = true;
         user.LockoutEnd = DateTimeOffset.MaxValue;
@@ -789,6 +805,37 @@ public class ClinicSettingsStore(TenantDbContext db, ICurrentTenant clinic) : IC
 
 public class ConsentStore(TenantDbContext db) : IConsentStore
 {
+    public IQueryable<LegalEdition> Editions => db.LegalEditions.AsNoTracking();
+    public IQueryable<PrivacyEvent> Events => db.PrivacyEvents.AsNoTracking();
+    public IQueryable<PrivacyRequest> Requests => db.PrivacyRequests;
+    public IQueryable<RetentionReview> Reviews => db.RetentionReviews.AsNoTracking();
+    public void Track(PrivacyEvent receipt) => db.PrivacyEvents.Add(receipt);
+    public void AddRequest(PrivacyRequest request) => db.PrivacyRequests.Add(request);
+    public void AddReview(RetentionReview review) => db.RetentionReviews.Add(review);
+
+    public async Task ArchiveAsync(LegalEdition edition, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "LegalEditions" ("Version", "Content", "ArchivedAt")
+            VALUES ({edition.Version}, {edition.Content}, {edition.ArchivedAt})
+            ON CONFLICT ("Version") DO NOTHING
+            """, ct);
+    }
+
+    public async Task<int> PurgeAsync(DateTimeOffset? permissions, DateTimeOffset? requests, CancellationToken ct)
+    {
+        var removed = 0;
+        if (requests is { } before)
+            removed += await db.PrivacyRequests.Where(r => r.AnsweredAt < before &&
+                (r.State == PrivacyRequestState.Resolved || r.State == PrivacyRequestState.Rejected)).ExecuteDeleteAsync(ct);
+        if (permissions is { } cutoff)
+            removed += await db.PrivacyEvents.Where(e => e.At < cutoff &&
+                (e.Action == PrivacyAction.WhatsAppDisabled || e.Action == PrivacyAction.WhatsAppEnabled) &&
+                !db.Users.Any(u => u.Id == e.UserId && u.WhatsAppAcceptedAt != null) &&
+                !db.PrivacyRequests.Any(r => r.UserId == e.UserId && r.AnsweredAt == null)).ExecuteDeleteAsync(ct);
+        return removed;
+    }
+
     public IQueryable<PrivacyConsent> Consents => db.PrivacyConsents.AsNoTracking();
 
     public async Task AddAsync(PrivacyConsent consent, CancellationToken ct)

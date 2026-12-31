@@ -1,3 +1,4 @@
+import { PrivacyOrigin, type PrivacyEventDto, type PrivacyRequestDto, type PrivacyDeskDto, type NewPrivacyRequest, type ReviewPrivacyRequest, type ReviewRetention } from './privacy';
 import type { ConsentKind, ConsentChannel, ClinicalAccessAction } from './status';
 import type { BackgroundKind, ClinicalEntryKind } from './clinical';
 import { sessionStore, type Session } from './session';
@@ -26,6 +27,7 @@ export type ControllerDetails = {
   province: string; email: string; privacyContact?: string | null; revision: number;
 };
 export type PrivacyCenter = {
+  events: PrivacyEventDto[]; requests: PrivacyRequestDto[]; whatsAppActive: boolean;
   noticeVersion: string; acceptedCurrent: boolean;
   consents: { kind: ConsentKind; channel: ConsentChannel; noticeVersion: string; at: string }[];
 };
@@ -36,8 +38,7 @@ export type Profile = {
   whatsAppAccepted: boolean; verifiedEmail?: string; photo?: string | null;
 };
 export type AppointmentChange = { id: string; at: string; start: string; status: string; professional: string; by?: string };
-// The privacy notice a person reads before giving their data; its version is what they agree to.
-export type PrivacyNotice = { version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; emailReady: boolean; whatsAppReady: boolean; whatsAppConsentText: string; sections: { title: string; body: string }[] };
+export type PrivacyNotice = { terms: string; termsVersion: string; version: string; clinic: string; phoneSummary: string; smsConsentText: string; smsNoticeId: string; smsNoticeReady: boolean; emailReady: boolean; whatsAppReady: boolean; whatsAppConsentText: string; sections: { title: string; body: string }[] };
 export type Location = { id: string; name: string; address: string; isActive: boolean };
 export type Specialty = { id: string; name: string };
 export type Service = { id: string; locationId: string; name: string };
@@ -314,6 +315,7 @@ export function sendRegistrationCode(body: RegistrationContact & { smsAccepted: 
 }
 
 export async function register(body: RegistrationContact & {
+  termsAccepted: boolean; termsVersion: string; whatsAppAccepted: boolean; origin: PrivacyOrigin;
   password: string;
   firstName: string;
   lastName: string;
@@ -354,8 +356,16 @@ export const api = {
   saveController: (body: ControllerDetails) =>
     request<ControllerDetails>('/api/configuracion/privacidad', { method: 'PUT', body: JSON.stringify(body) }),
   privacyCenter: () => request<PrivacyCenter>('/api/cuenta/privacidad'),
-  acceptPrivacy: (privacyVersion: string) =>
-    request<PrivacyCenter>('/api/cuenta/privacidad/aceptar', { method: 'POST', body: JSON.stringify({ privacyVersion }) }),
+  withdrawWhatsApp: () => request<PrivacyCenter>('/api/cuenta/privacidad/retirar-whatsapp', { method: 'POST', body: JSON.stringify({ origin: PrivacyOrigin.Mobile }) }),
+  privacyRequest: (body: NewPrivacyRequest) => request<void>('/api/cuenta/privacidad/solicitudes', { method: 'POST', body: JSON.stringify(body) }),
+  privacyEdition: (version: string) => request<PrivacyNotice>('/api/cuenta/privacidad/versiones/' + encodeURIComponent(version)),
+  privacyDesk: () => request<PrivacyDeskDto>('/api/cuenta/privacidad/gestion'),
+  deskEdition: (version: string) => request<PrivacyNotice>('/api/cuenta/privacidad/gestion/versiones/' + encodeURIComponent(version)),
+  deskRequest: (body: NewPrivacyRequest) => request<void>('/api/cuenta/privacidad/gestion/solicitudes', { method: 'POST', body: JSON.stringify(body) }),
+  reviewPrivacyRequest: (body: ReviewPrivacyRequest) => request<void>('/api/cuenta/privacidad/gestion/resolver', { method: 'POST', body: JSON.stringify(body) }),
+  reviewRetention: (body: ReviewRetention) => request<void>('/api/cuenta/privacidad/gestion/conservacion', { method: 'POST', body: JSON.stringify(body) }),
+  acceptPrivacy: (privacyVersion: string, termsVersion: string) =>
+    request<PrivacyCenter>('/api/cuenta/privacidad/aceptar', { method: 'POST', body: JSON.stringify({ privacyVersion, termsVersion, termsAccepted: true, origin: PrivacyOrigin.Mobile }) }),
   accesses: () => request<ClinicalAccess[]>('/api/historia/accesos'),
   privacyNotice: () => request<PrivacyNotice>('/api/clinica/privacidad', {}, false),
   locations: () => request<Location[]>('/api/sedes', {}, false),
@@ -387,7 +397,7 @@ export const api = {
   confirmEmail: (body: { email: string; challengeId: string; code: string; privacyVersion: string }) =>
     request<void>('/api/cuenta/correo', { method: 'POST', body: JSON.stringify(body) }),
   profile: () => request<Profile>('/api/cuenta/perfil'),
-  updateProfile: (body: { photo?: string; whatsAppAccepted?: boolean; privacyVersion?: string; firstName: string; lastName: string; phone: string }) =>
+  updateProfile: (body: { origin?: PrivacyOrigin; photo?: string; whatsAppAccepted?: boolean; privacyVersion?: string; firstName: string; lastName: string; phone: string }) =>
     request<Profile>('/api/cuenta/perfil', { method: 'PUT', body: JSON.stringify(body) }),
   createRequest: (body: {
     specialtyId: string;
@@ -454,6 +464,8 @@ export const api = {
   createPatient: (body: { patientInformed: boolean; firstName: string; lastName: string; documentNumber: string; birthDate: string; phone: string; healthInsurance?: string; memberNumber?: string; emergencyContact?: string; emergencyPhone?: string }) =>
     request<{ patient: MedicalRecord; temporaryPassword: string }>('/api/pacientes', { method: 'POST', body: JSON.stringify(body) }),
   record: (patientId: string) => request<MedicalRecord>(`/api/historias-medicas/${patientId}`),
+  correctIdentity: (patientId: string, body: { originalDocument: string; originalBirthDate: string; documentNumber: string; birthDate: string; identityVerified: boolean }) =>
+    request<MedicalRecord>(`/api/historias-medicas/${patientId}/identidad`, { method: 'PUT', body: JSON.stringify(body) }),
   saveRecord: (patientId: string, body: Omit<MedicalRecord, 'patientId' | 'email'>) =>
     request<MedicalRecord>(`/api/historias-medicas/${patientId}`, { method: 'PUT', body: JSON.stringify(body) }),
   rooms: () => request<Room[]>('/api/consultorios'),

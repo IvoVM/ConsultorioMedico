@@ -18,6 +18,10 @@ public class MedicalRecordsController(MedicalRecordsService records) : ApiContro
     public Task<IActionResult> Get(Guid patientId, CancellationToken ct) =>
         Run(() => records.GetAsync(patientId, ct));
 
+    [HttpPut("{patientId:guid}/identidad")]
+    public Task<IActionResult> Correct(Guid patientId, CorrectIdentityCommand command, CancellationToken ct) =>
+        Run(() => records.CorrectIdentityAsync(patientId, command, ct));
+
     [HttpPut("{patientId:guid}")]
     public Task<IActionResult> Save(Guid patientId, SaveMedicalRecordCommand command, CancellationToken ct) =>
         Run(() => records.SaveAsync(patientId, command, ct));

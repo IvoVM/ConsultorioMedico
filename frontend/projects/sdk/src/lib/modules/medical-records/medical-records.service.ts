@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { ApiClient } from '../../core/api-client';
 import { queryString } from '../../core/query-string';
 import type { ListParams } from '../../core/page';
+import type { CorrectIdentityCommand } from './models/correct-identity-command';
 import type { MedicalRecordDto } from './models/medical-record-dto';
 import type { MedicalRecordPageDto } from './models/medical-record-page-dto';
 import type { SaveMedicalRecordCommand } from './models/save-medical-record-command';
@@ -25,5 +26,9 @@ export class MedicalRecordsService extends ApiClient {
 
   saveMedicalRecord(patientId: string, body: SaveMedicalRecordCommand) {
     return this.http.put<MedicalRecordDto>(`${this.base}/api/historias-medicas/${patientId}`, body);
+  }
+
+  correctIdentity(patientId: string, body: CorrectIdentityCommand) {
+    return this.http.put<MedicalRecordDto>(`${this.base}/api/historias-medicas/${patientId}/identidad`, body);
   }
 }

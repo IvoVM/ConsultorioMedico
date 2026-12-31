@@ -55,6 +55,10 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
     internal DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<ClinicSettings> ClinicSettings => Set<ClinicSettings>();
+    public DbSet<LegalEdition> LegalEditions => Set<LegalEdition>();
+    public DbSet<PrivacyEvent> PrivacyEvents => Set<PrivacyEvent>();
+    public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
+    public DbSet<RetentionReview> RetentionReviews => Set<RetentionReview>();
     public DbSet<PrivacyConsent> PrivacyConsents => Set<PrivacyConsent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -123,6 +127,23 @@ public class TenantDbContext(DbContextOptions<TenantDbContext> options)
             e.Property(c => c.ControllerRevision).IsConcurrencyToken();
             e.Property(c => c.PrivacyContact).HasMaxLength(160);
         });
+        builder.Entity<LegalEdition>().HasKey(x => x.Version);
+        builder.Entity<PrivacyEvent>(e =>
+        {
+            e.Property(x => x.Action).HasConversion<string>();
+            e.Property(x => x.Origin).HasConversion<string>();
+            e.HasIndex(x => new { x.UserId, x.At });
+            e.HasOne<LegalEdition>().WithMany().HasForeignKey(x => x.Version).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<PrivacyRequest>(e =>
+        {
+            e.Property(x => x.State).HasConversion<string>().IsConcurrencyToken();
+            e.Property(x => x.Kind).HasConversion<string>();
+            e.Property(x => x.Origin).HasConversion<string>();
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => new { x.State, x.Due });
+        });
+        builder.Entity<RetentionReview>().Property(x => x.Area).HasConversion<string>();
         builder.Entity<PrivacyConsent>(e =>
         {
             e.Property(x => x.DocumentNumber).HasMaxLength(20);

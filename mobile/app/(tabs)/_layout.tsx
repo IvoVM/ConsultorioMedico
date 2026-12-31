@@ -67,6 +67,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="empleados" options={{ href: null, title: 'Empleados' }} />
         <Tabs.Screen name="agendas" options={{ href: null, title: 'Agendas' }} />
         <Tabs.Screen name="aranceles" options={{ href: null, title: 'Aranceles' }} />
+        <Tabs.Screen name="gestion-privacidad" options={{ href: null, title: 'Gestión de privacidad' }} />
         <Tabs.Screen name="auditoria" options={{ href: null, title: 'Auditoría' }} />
       </Tabs.Protected>
     </Tabs>

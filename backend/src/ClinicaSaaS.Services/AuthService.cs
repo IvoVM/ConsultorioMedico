@@ -118,7 +118,7 @@ public class AuthService(
             contact = phone;
             if (command.WhatsAppAccepted == true)
             {
-                await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+                await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
                 if (!communications.WhatsAppReady || !phone.Replace(" ", "").Skip(3).All(char.IsAsciiDigit))
                     throw new BusinessRuleException("Revisá la disponibilidad de WhatsApp y tu celular.");
             }
@@ -140,7 +140,8 @@ public class AuthService(
         }
 
         // Identity saves the tracked patient and the account in the same database transaction.
-        await users.UpdateOwnProfileAsync(id, first, last, staffPhone, command.Photo, ct, command.WhatsAppAccepted, contact);
+        await users.UpdateOwnProfileAsync(id, first, last, staffPhone, command.Photo, ct, command.WhatsAppAccepted, contact,
+            command.Origin is PrivacyOrigin.Web or PrivacyOrigin.Mobile ? command.Origin : null);
         return await ProfileAsync(ct);
     }
 
@@ -190,7 +191,7 @@ public class AuthService(
 
     public async Task<RegistrationCodeDto> SendRegistrationCodeAsync(SendRegistrationCodeCommand command, CancellationToken ct)
     {
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
@@ -216,13 +217,17 @@ public class AuthService(
         var document = DocumentRules.Normalize(command.DocumentNumber);
         if (!DocumentRules.IsValid(document))
             throw new BusinessRuleException("El documento no es válido.");
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
         var email = AccountEmail.ForPatient(document);
         var firstName = command.FirstName.Trim();
         var lastName = command.LastName.Trim();
         var phone = PhoneRules.Require(command.Phone);
         // Count even failed attempts and consume approval before opening the account transaction.
         var notice = await privacy.NoticeAsync(ct);
+        PrivacyService.RequireTerms(notice, command.TermsAccepted, command.TermsVersion);
+        var origin = PrivacyService.PatientOrigin(command.Origin);
+        if (command.WhatsAppAccepted && (!communications.WhatsAppReady || !phone.Replace(" ", "").Skip(3).All(char.IsAsciiDigit)))
+            throw new BusinessRuleException("No se puede activar WhatsApp para este número.");
         string? verifiedEmail = null;
         if (command.Channel == VerificationChannel.Email)
         {
@@ -255,7 +260,9 @@ public class AuthService(
                     DocumentNumber = document, Phone = phone
                 }, ct);
 
-            await privacy.RecordAsync(document, null, ConsentChannel.SignUp, ct, user.Id);
+            await privacy.RecordTermsAsync(user.Id, notice, origin, ct);
+            if (command.WhatsAppAccepted)
+                await users.UpdateOwnProfileAsync(user.Id, firstName, lastName, phone, null, ct, true, phone, origin);
             await audit.RecordAsync(user.Id, "registro", "Paciente", user.Id.ToString(), null, ct);
             return await IssueAsync(user, ct);
         }, ct);
@@ -282,7 +289,7 @@ public class AuthService(
 
     public async Task<RegistrationCodeDto> AddEmailAsync(AddEmailCommand command, CancellationToken ct)
     {
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
         var account = await AccountWithoutEmailAsync(ct);
         if (!await users.CheckPasswordAsync(account.Id, command.Password, ct))
             throw new BusinessRuleException("La contraseña no es correcta.");
@@ -291,7 +298,7 @@ public class AuthService(
 
     public async Task ConfirmEmailAsync(ConfirmEmailCommand command, CancellationToken ct)
     {
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
         var email = EmailAddress(command.Email);
         var account = await AccountWithoutEmailAsync(ct);
         await codes.VerifyAsync(email, account.Binding, EmailPurpose.AddEmail, command.ChallengeId, command.Code, ct);

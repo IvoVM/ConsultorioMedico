@@ -1,0 +1,100 @@
+<header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="font-serif text-3xl">Privacidad</h1>
+  <ui-button variant="outlined" [loading]="busy()" (click)="load()">Actualizar</ui-button>
+</header>
+<nav aria-label="Privacidad" class="mb-5 flex flex-wrap gap-2">
+  @for (label of ['Solicitudes', 'Versiones', 'Conservación']; track label) {
+    <button type="button" class="rounded-full border border-ink/15 px-4 py-2 text-sm" [class.bg-surface]="tab === label"
+      [class.font-semibold]="tab === label" [attr.aria-pressed]="tab === label" (click)="tab = label">{{ label }}</button>
+  }
+</nav>
+@if (error() && !selected() && !intake() && !review()) { <p class="text-pulse" role="alert">{{ error() }}</p> }
+@if (data(); as desk) {
+  <div class="grid max-w-4xl gap-4">
+    @if (tab === 'Solicitudes') {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted">Primero se muestran los pedidos abiertos con vencimiento más cercano.</p>
+        <ui-button (click)="intake.set(true)">Registrar solicitud externa</ui-button>
+      </div>
+      @for (r of desk.requests; track r.id) {
+        <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)]">
+          <div class="grid gap-1 text-sm wrap-anywhere">
+            <h2 class="text-base font-semibold">{{ r.applicant }} · {{ labels.kinds[r.kind] }}</h2>
+            <p>{{ labels.origins[r.origin] }} · {{ r.submittedAt | fecha }} · {{ r.id.slice(0, 8) }}</p>
+            <p [class.text-pulse]="r.overdue">{{ labels.states[r.state] }} ·
+              @if (r.answeredAt) { {{ r.answeredAt | fecha }} }
+              @else { {{ r.overdue ? 'Plazo vencido' : 'Vence' }} el {{ r.due | fecha }} }
+            </p>
+          </div>
+          <ui-button variant="outlined" (click)="selected.set(r)">{{ r.answeredAt ? 'Ver respuesta' : 'Gestionar' }}</ui-button>
+        </article>
+      } @empty { <p>No hay solicitudes registradas.</p> }
+    } @else if (tab === 'Versiones') {
+      <p>Textos archivados desde la habilitación del historial.</p>
+      @for (d of desk.editions; track d.version) {
+        <button type="button" class="rounded-2xl bg-surface p-5 text-left shadow-[var(--shadow-card)]" (click)="read(d.version)">
+          {{ d.archivedAt | fecha }} · <span class="text-link">Ver versión {{ d.version }}</span>
+        </button>
+      }
+    } @else {
+      <p class="text-sm text-muted">Registrá el control realizado y su evidencia. Guardar la revisión no elimina datos.</p>
+      @for (r of desk.retention; track r.area) {
+        <article class="grid justify-items-start gap-3 rounded-2xl bg-surface p-5 text-sm shadow-[var(--shadow-card)]">
+          <h2 class="text-lg font-semibold">{{ labels.areas[r.area] }}</h2>
+          <p>{{ r.policy }}</p>
+          @if (r.evidence) { <p class="wrap-anywhere">Último control · {{ r.evidence }}</p> }
+          <strong [class.text-pulse]="r.due">{{ r.due ? 'Revisión pendiente' : 'Próxima revisión' }} {{ r.nextReview | fecha }}</strong>
+          <ui-button variant="outlined" (click)="review.set(r)">Registrar revisión</ui-button>
+        </article>
+      }
+    }
+  </div>
+}
+@if (edition(); as doc) {
+  <ui-legal-text [archive]="true" [notice]="doc" [open]="true" (openChange)="edition.set(null)" />
+}
+@if (intake() || selected() || review()) {
+  <ui-modal [open]="true" [title]="intake() ? 'Registrar solicitud externa' : review() ? 'Control de conservación' : 'Solicitud de privacidad'" (closed)="close()">
+    <div class="grid gap-4 text-sm wrap-anywhere">
+      @if (intake()) {
+        <ui-field label="Solicitante y referencia interna"><input [(ngModel)]="applicant" maxlength="180" /></ui-field>
+        <ui-field label="Canal"><select [(ngModel)]="origin">@for (o of origins; track o) { <option [value]="o">{{ labels.origins[o] }}</option> }</select></ui-field>
+        <ui-field label="Recepción (por defecto hoy)"><input type="date" [(ngModel)]="received" /></ui-field>
+        <ui-field label="Solicitud"><select [(ngModel)]="kind">@for (k of kinds; track k) { <option [value]="k">{{ labels.kinds[k] }}</option> }</select></ui-field>
+        <ui-field label="Detalle sin información clínica"><textarea rows="3" [(ngModel)]="detail" maxlength="1000"></textarea></ui-field>
+        <ui-button [disabled]="!detail.trim() || !applicant.trim() || busy()" (click)="create()">Registrar</ui-button>
+      }
+      @if (selected(); as r) {
+        <strong>{{ r.applicant }} · {{ labels.kinds[r.kind] }} · {{ r.id.slice(0, 8) }}</strong><p>{{ r.detail }}</p>
+        @if (r.answeredAt) { <p>{{ labels.states[r.state] }} · {{ r.answeredAt | fecha }}</p><p>{{ r.response }}</p> }
+        @else {
+          @if (r.state === state.Pending) {
+            <label><input type="checkbox" [(ngModel)]="verified" /> Verifiqué la identidad del solicitante o su representación.</label>
+            <ui-button [disabled]="!verified || busy()" (click)="answer(r, state.Reviewing)">Iniciar revisión</ui-button>
+          } @else {
+            <p>Identidad verificada. Realizá el trámite antes de resolver. @if (r.linkedPatientId) {
+              <a class="text-link" [routerLink]="['/pacientes', r.linkedPatientId]">Abrir ficha vinculada</a>
+            } @else {
+              Sin ficha vinculada. Verificá los datos en <a class="text-link" routerLink="/pacientes">Pacientes</a>.
+            }</p>
+          }
+          <p>La respuesta queda disponible en la cuenta. Para pedidos externos, entregala por el canal verificado. Omití datos de salud.</p>
+          <ui-field label="Respuesta o motivo de rechazo"><textarea rows="4" maxlength="1000" [(ngModel)]="response"></textarea></ui-field>
+          <div class="flex flex-wrap gap-2">
+            @if (r.state === state.Reviewing) {
+              <ui-button [disabled]="!response.trim() || busy()" (click)="answer(r, state.Resolved)">Marcar como resuelta</ui-button>
+            }
+            <ui-button variant="danger" [disabled]="!response.trim() || busy()" (click)="answer(r, state.Rejected)">Rechazar con motivo</ui-button>
+          </div>
+        }
+      }
+      @if (review(); as r) {
+        <strong>{{ labels.areas[r.area] }}</strong><p>{{ r.policy }}</p>
+        <ui-field label="Medida tomada y referencia de evidencia"><textarea rows="3" [(ngModel)]="evidence" maxlength="600"></textarea></ui-field>
+        <ui-field label="Próxima revisión"><input type="date" [(ngModel)]="next" /></ui-field>
+        <ui-button [disabled]="!evidence.trim() || !next || busy()" (click)="record(r)">Guardar revisión</ui-button>
+      }
+      @if (error()) { <p role="alert" class="text-pulse">{{ error() }}</p> }
+    </div>
+  </ui-modal>
+}

@@ -31,13 +31,27 @@ export class PatientFilePage {
   readonly saved = signal(false);
   readonly version = signal(0);
   readonly contactLabel = contactAgreementLabel;
+  readonly verified = signal(false);
+  readonly identityChange = computed(() => {
+    this.version();
+    const form = this.form();
+    const record = this.record();
+    return !!form && !!record && (form.documentNumber !== record.documentNumber || form.birthDate !== toForm(record).birthDate);
+  });
+  readonly onlyIdentity = computed(() => {
+    this.version();
+    const form = this.form();
+    if (!form || !this.identityChange()) return false;
+    const original: PatientForm = JSON.parse(this.original());
+    return JSON.stringify({ ...form, documentNumber: original.documentNumber, birthDate: original.birthDate }) === this.original();
+  });
   readonly contactAgreed = signal(false);
   // The contact changed from what is stored (or was never confirmed), so the admin has to confirm it again.
   readonly contactNeedsAgreement = computed(() => {
     this.version();
     const form = this.form();
     const record = this.record();
-    if (!form || !record) return false;
+    if (!form || !record || this.onlyIdentity()) return false;
     if (!form.emergencyContact.trim() && !form.emergencyPhone.trim()) return false;
     const changed = form.emergencyContact.trim() !== (record.emergencyContact ?? '') || (formatPhone(form.emergencyPhone) ?? form.emergencyPhone.trim()) !== (record.emergencyPhone ?? '');
     return changed || !record.emergencyContactAgreedAt;
@@ -75,6 +89,7 @@ export class PatientFilePage {
   }
 
   discard() {
+    this.verified.set(false);
     this.form.set(JSON.parse(this.original()));
     this.touch();
   }
@@ -93,6 +108,28 @@ export class PatientFilePage {
   async save() {
     const form = this.form();
     if (!form) return;
+    if (this.identityChange() && !this.verified()) {
+      this.error.set('Verificá la documentación antes de corregir la ficha.');
+      return;
+    }
+    const record = this.record();
+    if (record && this.onlyIdentity()) {
+      this.saving.set(true);
+      this.error.set('');
+      try {
+        this.apply(await firstValueFrom(this.recordsApi.correctIdentity(this.patientId, {
+          originalDocument: record.documentNumber, originalBirthDate: record.birthDate,
+          documentNumber: form.documentNumber.trim(), birthDate: form.birthDate, identityVerified: this.verified(),
+        })));
+        this.saved.set(true);
+        setTimeout(() => this.saved.set(false), 2600);
+      } catch (error) {
+        this.error.set(errorMessage(error));
+      } finally {
+        this.saving.set(false);
+      }
+      return;
+    }
     const phone = formatPhone(form.phone);
     const emergencyPhone = form.emergencyPhone.trim() ? formatPhone(form.emergencyPhone) : '';
     if (!phone || emergencyPhone === null) {
@@ -131,6 +168,7 @@ export class PatientFilePage {
     this.record.set(record);
     this.form.set(form);
     this.original.set(JSON.stringify(form));
+    this.verified.set(false);
     this.contactAgreed.set(false);
     this.version.update((value) => value + 1);
   }

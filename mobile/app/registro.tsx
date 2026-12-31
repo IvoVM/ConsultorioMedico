@@ -1,9 +1,10 @@
+import { PrivacyOrigin } from '../src/privacy';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatPhone, passwordIssue } from '../src/account';
 import { register, sendRegistrationCode, type RegistrationCode } from '../src/api';
-import { Consent, PrivacyInfo, usePrivacyNotice } from '../src/consent';
+import { Consent, Terms, PrivacyInfo, usePrivacyNotice } from '../src/consent';
 import { AuthLabel, SmsConsentSource, VerificationChannel } from '../src/status';
 import { Button, ErrorText } from '../src/ui';
 import { AuthField, AuthScreen, PasswordRules, styles } from '../src/auth';
@@ -26,10 +27,11 @@ export default function Registro() {
     email: useSms ? undefined : form.email.trim(),
   };
   const [smsAccepted, setSmsAccepted] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const [whatsApp, setWhatsApp] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => {
     setError('');
-    if (key === 'phone' && formatPhone(value) !== formatPhone(form.phone)) setSmsAccepted(false);
+    if (key === 'phone' && formatPhone(value) !== formatPhone(form.phone)) { setSmsAccepted(false); setWhatsApp(false); }
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -52,7 +54,7 @@ export default function Registro() {
     if (!form.firstName.trim() || !form.lastName.trim()) return setError('Completá tu nombre y apellido.');
     if (documentNumber.length < 6 || documentNumber.length > 20) return setError('Revisá el documento.');
     if (!phone) return setError('Ingresá un celular válido con código de área.');
-    if (!notice || !accepted) return setError('Leé y aceptá el aviso de privacidad para continuar.');
+    if (!notice || !termsAccepted) return setError('Leé y aceptá los términos y condiciones para continuar.');
     if (!useSms && !form.email.trim()) return setError('Ingresá tu correo electrónico.');
     if (useSms && !smsAccepted) return setError(AuthLabel.SmsConsentRequired);
     setSmsAccepted(false);
@@ -73,7 +75,7 @@ export default function Registro() {
   }
 
   async function submit() {
-    if (busy || !challenge || !accepted || !notice) return;
+    if (busy || !challenge || !termsAccepted || !notice) return;
     setError('');
     if (!/^[0-9]{6}$/.test(form.code)) return setError('Ingresá los seis dígitos del código.');
     const issue = passwordIssue(form.password);
@@ -87,7 +89,8 @@ export default function Registro() {
         lastName: form.lastName.trim(),
         documentNumber: form.documentNumber,
         phone: form.phone,
-        privacyVersion: notice.version,
+        privacyVersion: notice.version, origin: PrivacyOrigin.Mobile,
+        termsAccepted, termsVersion: notice.termsVersion, whatsAppAccepted: notice.whatsAppReady && whatsApp,
         challengeId: challenge.challengeId,
         code: form.code,
       });
@@ -100,6 +103,8 @@ export default function Registro() {
   }
 
   function editDetails() {
+    setWhatsApp(false);
+    setTermsAccepted(false);
     setChallenge(null);
     setSmsAccepted(false);
     setRemaining(0);
@@ -168,7 +173,9 @@ export default function Registro() {
               <Text style={styles.hint}>Para verificar tu cuenta y recuperar tu contraseña.</Text>
             </>
           )}
-          <Consent hideLink notice={busy ? null : notice} accepted={accepted} onChange={setAccepted} />
+          <Terms notice={notice} />
+          <Consent hideLink notice={busy ? null : notice} label="Acepto los términos y condiciones de uso." accepted={termsAccepted} onChange={setTermsAccepted} />
+          {notice?.whatsAppReady && <Consent hideLink notice={busy ? null : notice} label={'Opcional · ' + notice.whatsAppConsentText} accepted={whatsApp} onChange={setWhatsApp} />}
           {smsConsent}
         </>
       )}

@@ -54,8 +54,16 @@
           <ui-consent class="col-span-full" [infoOnly]="true" [notice]="notice()" />
           <ui-field label="Nombre"><input name="firstName" required maxlength="80" autocomplete="off" [(ngModel)]="f.firstName" /></ui-field>
           <ui-field label="Apellido"><input name="lastName" required maxlength="80" autocomplete="off" [(ngModel)]="f.lastName" /></ui-field>
-          <ui-field label="Documento"><input name="documentNumber" required maxlength="20" inputmode="numeric" [(ngModel)]="f.documentNumber" /></ui-field>
-          <ui-field label="Fecha de nacimiento"><input name="birthDate" type="date" required [max]="today" [(ngModel)]="f.birthDate" /></ui-field>
+          <ui-field label="Documento"><input name="documentNumber" required maxlength="20" inputmode="numeric" [(ngModel)]="f.documentNumber" (ngModelChange)="verified.set(false)" /></ui-field>
+          <ui-field label="Fecha de nacimiento"><input name="birthDate" type="date" required [max]="today" [(ngModel)]="f.birthDate" (ngModelChange)="verified.set(false)" /></ui-field>
+          @if (identityChange()) {
+            <div class="col-span-full grid gap-2 text-sm">
+              @if (record()?.documentNumber !== f.documentNumber) {
+                <p>Cambiar el documento desvincula la cuenta y exige una nueva verificación de identidad.</p>
+              }
+              <label><input type="checkbox" [checked]="verified()" (change)="verified.set($any($event.target).checked)" /> Verifiqué la identidad y la documentación que respalda el cambio.</label>
+            </div>
+          }
           <ui-phone-field kind="reception" [(phone)]="f.phone" />
         </div>
         <p class="mt-2 text-sm text-ink/55">Entra con el documento.</p>

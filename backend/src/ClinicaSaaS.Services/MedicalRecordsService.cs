@@ -201,6 +201,46 @@ public class MedicalRecordsService(
         await clients.Clients.Where(c => c.Id == patientId).ToMedicalRecordDtos().FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Paciente no encontrado.");
 
+    public Task<MedicalRecordDto> CorrectIdentityAsync(Guid patientId, CorrectIdentityCommand command, CancellationToken ct) =>
+        unitOfWork.InTransactionAsync(async () =>
+        {
+            if (!command.IdentityVerified)
+                throw new BusinessRuleException("Verificá la documentación antes de corregir la ficha.");
+            if (command.BirthDate == default || command.BirthDate > DateOnly.FromDateTime(clock.GetUtcNow().DateTime))
+                throw new BusinessRuleException("Revisá la fecha de nacimiento.");
+            var client = await clients.LockAsync(patientId, ct);
+            if (client.DocumentNumber != command.OriginalDocument || client.BirthDate != command.OriginalBirthDate)
+                throw new ConflictException("La ficha cambió. Volvé a abrirla antes de guardar.");
+            await SetDocumentAsync(client, command.DocumentNumber, ct);
+            client.BirthDate = command.BirthDate;
+            await audit.RecordAsync(currentUser.Id, "rectificación de identidad", "Paciente", patientId.ToString(), "Documentación verificada", ct);
+            return await GetAsync(patientId, ct);
+        }, ct);
+
+    private async Task SetDocumentAsync(Client client, string documentNumber, CancellationToken ct)
+    {
+        var document = DocumentRules.Normalize(documentNumber);
+        if (!DocumentRules.IsValid(document))
+            throw new BusinessRuleException("El documento no es válido.");
+        if (await clients.Clients.AnyAsync(c => c.Id != client.Id && c.DocumentNumber.ToLower() == document.ToLower(), ct))
+            throw new ConflictException("Ya hay un paciente con ese documento.");
+
+        if (!string.Equals(document, client.DocumentNumber, StringComparison.OrdinalIgnoreCase))
+        {
+            client.ClearActivation();
+            client.IdentityVerifiedAt = null;
+            client.IdentityVerifiedBy = null;
+            if (client.UserId is Guid linked)
+            {
+                await users.RevokeWhatsAppAsync(linked, ct);
+                await users.SetPendingDocumentAsync(linked, client.DocumentNumber, client.Phone, ct);
+                client.UserId = null;
+            }
+            await audit.RecordAsync(currentUser.Id, "cambio de documento", "Paciente", client.Id.ToString(), "Requiere nueva verificación", ct);
+        }
+        client.DocumentNumber = document;
+    }
+
     public Task<MedicalRecordDto> SaveAsync(Guid patientId, SaveMedicalRecordCommand command, CancellationToken ct) =>
         unitOfWork.InTransactionAsync(async () =>
         {
@@ -208,28 +248,10 @@ public class MedicalRecordsService(
             if (!result.IsValid)
                 throw new ValidationException(result.Errors);
 
-            var document = DocumentRules.Normalize(command.DocumentNumber);
-            if (!DocumentRules.IsValid(document))
-                throw new BusinessRuleException("El documento no es válido.");
-            if (await clients.Clients.AnyAsync(c => c.Id != patientId && c.DocumentNumber.ToLower() == document.ToLower(), ct))
-                throw new ConflictException("Ya hay un paciente con ese documento.");
-
             var client = await clients.LockAsync(patientId, ct);
-            if (!string.Equals(document, client.DocumentNumber, StringComparison.OrdinalIgnoreCase))
-            {
-                client.ClearActivation();
-                client.IdentityVerifiedAt = null;
-                client.IdentityVerifiedBy = null;
-                if (client.UserId is Guid linked)
-                {
-                    await users.SetPendingDocumentAsync(linked, client.DocumentNumber, client.Phone, ct);
-                    client.UserId = null;
-                }
-                await audit.RecordAsync(currentUser.Id, "cambio de documento", "Paciente", patientId.ToString(), "Requiere nueva verificación", ct);
-            }
+            await SetDocumentAsync(client, command.DocumentNumber, ct);
             client.FirstName = command.FirstName.Trim();
             client.LastName = command.LastName.Trim();
-            client.DocumentNumber = document;
             client.BirthDate = command.BirthDate;
             var phone = PhoneRules.Require(command.Phone);
             if (client.UserId is Guid accountId && client.Phone != phone)
@@ -262,7 +284,7 @@ public class MedicalRecordsService(
             record.UpdatedBy = currentUser.Id;
             await records.SaveAsync(ct);
             if (agreedNow)
-                await privacy.RecordAsync(ConsentKind.EmergencyContact, document, client.Id, ConsentChannel.FrontDesk, ct);
+                await privacy.RecordAsync(ConsentKind.EmergencyContact, client.DocumentNumber, client.Id, ConsentChannel.FrontDesk, ct);
 
             if (client.UserId is Guid userId)
                 await users.UpdateNameAsync(userId, command.FirstName.Trim(), command.LastName.Trim(), ct);

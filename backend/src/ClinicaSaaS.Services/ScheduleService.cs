@@ -592,7 +592,7 @@ public partial class ScheduleService(
             throw new BusinessRuleException("El documento no es válido.");
         if (command.Start <= clock.GetUtcNow())
             throw new BusinessRuleException("Ese horario ya pasó.");
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
 
         var now = clock.GetUtcNow();
         var open = await requests.Entries

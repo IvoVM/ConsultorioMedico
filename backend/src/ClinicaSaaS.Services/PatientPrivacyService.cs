@@ -21,6 +21,9 @@ public class PatientPrivacyService(
     ICurrentUser currentUser,
     IAuditStore audit,
     PrivacyService privacy,
+    PrivacyRightsService rights,
+    PhonePrivacySettings communications,
+    IClinicSettingsStore settings,
     ScheduleService schedule,
     InvoiceService invoices,
     ClinicalService clinical,
@@ -40,20 +43,40 @@ public class PatientPrivacyService(
     {
         var client = await clients.GetByUserAsync(UserId, ct);
         var given = await ConsentsOfAsync(client, ct);
-        var version = await privacy.VersionAsync(ct);
-        return new PrivacyCenterDto(
-            version,
-            given.Any(c => c.Kind == ConsentKind.PrivacyNotice && c.NoticeVersion == version),
-            given);
+        var notice = await privacy.NoticeAsync(ct);
+        var events = await EventsAsync(ct);
+        var accepted = await AcceptedTermsAsync(notice, ct);
+        var version = communications.WhatsAppNoticeVersion(await settings.GetAsync(ct));
+        var active = communications.WhatsAppReady && await users.Users.AnyAsync(u => u.Id == UserId &&
+            u.WhatsAppPhone != null && u.WhatsAppNoticeVersion == version, ct);
+        return new PrivacyCenterDto(notice.Version, accepted, given, events, await rights.ListAsync(false, ct), active);
     }
 
-    // For accounts created before the notice existed, or after it changed.
+    private async Task<bool> AcceptedTermsAsync(PrivacyNoticeDto notice, CancellationToken ct)
+    {
+        var versions = consents.Events.Where(e => e.UserId == UserId && e.Action == PrivacyAction.TermsAccepted)
+            .Select(e => e.Version);
+        var editions = await consents.Editions.Where(d => versions.Contains(d.Version)).Select(d => d.Content).ToListAsync(ct);
+        return editions.Any(json => JsonSerializer.Deserialize<PrivacyNoticeDto>(json)?.TermsVersion == notice.TermsVersion);
+    }
+
+    public async Task<PrivacyCenterDto> WithdrawAsync(WithdrawWhatsAppCommand command, CancellationToken ct)
+    {
+        await users.RevokeWhatsAppAsync(UserId, ct, PrivacyService.PatientOrigin(command.Origin));
+        return await CenterAsync(ct);
+    }
+
+    private Task<List<PrivacyEventDto>> EventsAsync(CancellationToken ct) =>
+        consents.Events.Where(e => e.UserId == UserId).OrderByDescending(e => e.At)
+            .Select(e => new PrivacyEventDto(e.Action, e.Version, e.Origin, e.At, e.LastDigits)).ToListAsync(ct);
+
     public async Task<PrivacyCenterDto> AcceptAsync(AcceptPrivacyCommand command, CancellationToken ct)
     {
-        await privacy.RequireAcceptedAsync(command.PrivacyVersion, ct);
-        var client = await clients.GetByUserAsync(UserId, ct);
-        var document = client?.DocumentNumber ?? await PendingDocumentAsync(ct);
-        await privacy.RecordAsync(document, client?.Id, ConsentChannel.Account, ct);
+        await privacy.RequireCurrentAsync(command.PrivacyVersion, ct);
+        var notice = await privacy.NoticeAsync(ct);
+        PrivacyService.RequireTerms(notice, command.TermsAccepted, command.TermsVersion);
+        var origin = PrivacyService.PatientOrigin(command.Origin);
+        if (!await AcceptedTermsAsync(notice, ct)) await privacy.RecordTermsAsync(UserId, notice, origin, ct);
         return await CenterAsync(ct);
     }
 
@@ -87,6 +110,8 @@ public class PatientPrivacyService(
                 file.EmergencyContactAgreedAt
             },
             consents = await ConsentsOfAsync(client, ct),
+            privacyEvents = await EventsAsync(ct),
+            privacyRequests = await rights.ListAsync(false, ct),
             appointments = await schedule.MineAsync(ct),
             requests = await schedule.MyRequestsAsync(ct),
             waitlist = await waitlist.Entries

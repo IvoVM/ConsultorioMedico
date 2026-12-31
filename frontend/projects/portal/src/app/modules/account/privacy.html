@@ -1,30 +1,88 @@
 <header class="mb-6 max-w-prose">
   <h2 class="font-serif text-2xl tracking-tight">Privacidad</h2>
-  <p class="mt-2 text-ink/75">Consultá tus aceptaciones, descargá los datos de tu ficha vinculada o cerrá tu cuenta.</p>
+  <p class="mt-2 text-ink/75">Administrá tus permisos y solicitudes, descargá los datos de tu ficha vinculada o cerrá tu cuenta.</p>
 </header>
 
 @if (error() && !closing()) { <p class="mb-4 text-sm text-pulse" role="alert">{{ error() }}</p> }
 
-@if (!center()) {
+@if (!center() && error()) {
+  <ui-button (click)="load()">Volver a cargar</ui-button>
+} @else if (!center()) {
   <ui-skeleton [framed]="false" [count]="3" height="5rem" label="Cargando privacidad" />
 } @else {
   <div class="grid max-w-2xl gap-4">
     <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
-      <h3 class="font-serif text-lg tracking-tight">Lo que aceptaste</h3>
+      <h3 class="font-serif text-lg">Aviso y condiciones de uso</h3>
+      <ui-consent class="my-3" [notice]="notice()" [infoOnly]="true" />
+      <ui-legal-text [notice]="notice()" />
       @if (!center()!.acceptedCurrent) {
-        <p class="mt-2 text-sm text-ink/75">El aviso de privacidad vigente es de una versión que todavía no aceptaste.</p>
-        <ui-consent class="mt-4" [notice]="notice()" [(accepted)]="accepted" />
-        <ui-button class="mt-4" [loading]="busy()" (click)="accept()">Aceptar el aviso</ui-button>
+        <ui-consent class="mt-4" [notice]="notice()" label="Acepto los términos y condiciones de uso." [hideLink]="true" [(accepted)]="accepted" />
+        <ui-button class="mt-4" [disabled]="!accepted()" [loading]="busy()" (click)="accept()">Aceptar los términos</ui-button>
       } @else {
-        <ui-consent class="mt-4" [notice]="notice()" [infoOnly]="true" />
+        <p class="mt-2 text-sm text-muted">Ya aceptaste los términos vigentes.</p>
+      }
+    </section>
+
+    <section class="grid gap-3 rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <h3 class="font-serif text-lg">Avisos por WhatsApp</h3>
+      @if (center()!.whatsAppActive) {
+        <p class="text-sm">Autorizaste confirmaciones y recordatorios de turnos.</p>
+        <ui-button variant="outlined" [disabled]="busy()" (click)="withdraw()">Retirar permiso de WhatsApp</ui-button>
+      } @else {
+        <p class="text-sm">Los avisos están desactivados. <a class="text-link" [routerLink]="route.Perfil">Ver mi perfil</a></p>
+      }
+    </section>
+
+    <section class="grid gap-3 rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <h3 class="font-serif text-lg">Solicitudes de privacidad</h3>
+      <p class="text-sm text-muted">{{ labels.hint }} El consultorio puede pedirte acreditar tu identidad.</p>
+      <ui-field label="Tipo de solicitud">
+        <select [(ngModel)]="kind">@for (k of kinds; track k) { <option [value]="k">{{ labels.kinds[k] }}</option> }</select>
+      </ui-field>
+      <ui-field label="¿Qué necesitás?"><textarea rows="3" [(ngModel)]="detail" maxlength="1000"></textarea></ui-field>
+      <div class="flex flex-wrap gap-3">
+        <ui-button [disabled]="!detail.trim() || busy()" (click)="submit()">Enviar solicitud</ui-button>
+        <ui-button variant="outlined" [disabled]="busy()" (click)="load()">Actualizar</ui-button>
+      </div>
+      @for (r of center()!.requests; track r.id) {
+        <article class="grid gap-1 border-t border-ink/10 pt-3 text-sm wrap-anywhere">
+          <strong>{{ labels.kinds[r.kind] }} · {{ labels.states[r.state] }}</strong>
+          <p class="text-muted">{{ r.submittedAt | fecha }} · {{ r.id.slice(0, 8) }}</p>
+          <p>{{ r.detail }}</p>
+          @if (r.answeredAt) {
+            <p class="font-semibold">Respuesta del {{ r.answeredAt | fecha }}</p><p>{{ r.response }}</p>
+          } @else {
+            <p [class.text-pulse]="r.overdue">{{ r.overdue ? 'Plazo vencido' : 'Vencimiento estimado' }} · {{ r.due | fecha }}</p>
+          }
+        </article>
+      }
+    </section>
+
+    <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <h3 class="font-serif text-lg">Historial de privacidad</h3>
+      @for (e of center()!.events; track $index) {
+        <div class="mt-3 grid justify-items-start gap-1 text-sm">
+          <strong>{{ labels.actions[e.action] }} {{ e.lastDigits ? ' · •••• ' + e.lastDigits : '' }}</strong>
+          <span>{{ e.at | fecha }} · {{ labels.origins[e.origin] }}</span>
+          <button type="button" class="text-link" [disabled]="busy()" (click)="readEdition(e.version)">Ver versión {{ e.version }}</button>
+        </div>
+      }
+      @if (edition(); as doc) {
+        <ui-legal-text [archive]="true" [notice]="doc" [open]="true" (openChange)="edition.set(null)" />
       }
       @if (center()!.consents.length) {
         <ul class="mt-4 grid gap-2 text-sm text-ink/80">
           @for (item of center()!.consents; track item.at + item.kind) {
-            <li>{{ item.at | fecha }} · {{ kindLabels[item.kind] }} {{ channelLabels[item.channel] }}@if (item.kind === consentKind.PrivacyNotice) { (versión {{ item.noticeVersion }}) }</li>
+            <li>{{ item.at | fecha }} · {{ kindLabels[item.kind] }} {{ channelLabels[item.channel] }}
+              @if (hasEdition(item.noticeVersion)) {
+                <button type="button" class="text-link" [disabled]="busy()" (click)="readEdition(item.noticeVersion)">Ver versión {{ item.noticeVersion }}</button>
+              } @else if (item.kind === consentKind.PrivacyNotice) {
+                (versión {{ item.noticeVersion }} anterior al archivo de textos)
+              }
+            </li>
           }
         </ul>
-      } @else {
+      } @else if (!center()!.events.length) {
         <p class="mt-2 text-sm text-ink/60">Todavía no hay nada registrado.</p>
       }
     </section>
@@ -34,7 +92,7 @@
       <p class="mt-2 text-sm text-ink/75">
         Cuando vincules tu cuenta, podrás descargar los datos de tu ficha, cobertura, turnos, solicitudes, comprobantes, lo que aceptaste y quién abrió tu historia.
         Podés activar el acceso y descargar el PDF de tu historia desde <a class="text-link" [routerLink]="route.Historia">Historia</a>.
-        Para corregir tu nombre o teléfono usá <a class="text-link" [routerLink]="route.Perfil">Mi perfil</a>. Para otros cambios, comunicate con recepción.
+        Para corregir tu nombre o teléfono usá <a class="text-link" [routerLink]="route.Perfil">Mi perfil</a>. Para otros cambios, enviá una solicitud de rectificación.
       </p>
       <ui-button class="mt-4" variant="outlined" [loading]="busy() && !closing()" (click)="download()">Descargar mis datos</ui-button>
     </section>
@@ -42,8 +100,8 @@
     <section class="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h3 class="font-serif text-lg tracking-tight">Cerrar la cuenta</h3>
       <p class="mt-2 text-sm text-ink/75">
-        Se borran tus solicitudes que no llegaron a turno y tu lugar en la lista de espera, y ya no vas a poder entrar con esta cuenta.
-        Tu historia clínica y tus comprobantes quedan guardados en el consultorio: la ley obliga a conservar la historia al menos diez años.
+        Se borran tus pedidos de turno sin concretar y tu lugar en la lista de espera, y ya no vas a poder entrar con esta cuenta.
+        Tu historia clínica y tus comprobantes quedan guardados en el consultorio. La historia se conserva al menos diez años desde la última actuación.
         Si volvés a registrarte, necesitás un nuevo código presencial para recuperar el acceso a tu historia.
       </p>
       <ui-button class="mt-4" variant="outlined" (click)="openClose()">Cerrar mi cuenta</ui-button>
